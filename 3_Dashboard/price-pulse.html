@@ -276,7 +276,9 @@
   a.go { color: inherit; text-decoration: none; display: block; cursor: pointer; }
   a.go:hover { text-decoration: underline; text-underline-offset: 3px; }
   .chips a.go { display: inline-block; }
-  .when { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+  .when { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .rng { display: inline-flex; align-items: center; gap: 6px; } .rng b { font-weight: 600; color: var(--muted); min-width: 34px; }
+  @media (max-width: 700px) { .when { width: 100%; } .rng { width: 100%; } .rng input, .rng select { flex: 1; min-width: 0; } }
   .when input, .when select { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
   body.past .when input, body.past .when select { border-color: #b3001b; box-shadow: 0 0 0 2px #fde8e7; }
   .pastnote { display: none; margin: 0 20px 10px; padding: 8px 12px; border-radius: 8px; background: #fff4d6; color: #7a5200; font-size: 13px; }
@@ -365,8 +367,9 @@
   <button class="tab" data-v="his">&#x1F4C8; Price history</button>
 </nav>
 <div class="filters">
-  <span class="when" title="Pick a date and time to see the prices as they were then (last 7 days)">&#128339;
-    <input type="date" id="fdate"> <select id="ftime"></select>
+  <span class="when" title="Pick FROM and TO (date + time, last 7 days). The tables show the prices at the TO time; history and culprit cover FROM to TO.">&#128339;
+    <span class="rng"><b>From</b> <input type="date" id="fdate0"> <select id="ftime0"></select></span>
+    <span class="rng"><b>To</b> <input type="date" id="fdate"> <select id="ftime"></select></span>
     <button class="clear" id="flive" hidden>Back to live</button></span>
   <span class="seg" title="Which price list the colours compare against">Compare with
     <button class="sg on" data-m="event">Event</button><button class="sg" data-m="bau">BAU</button></span>
@@ -562,7 +565,7 @@ function renderCards(rows) {
 // ---------------- Culprit: who went below the Event/BAU price first, who followed
 const when = t => { const m = String(t).match(/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)/);
   return m ? (+m[3]) + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m[2] - 1] + " " + m[4] : t; };
-const FIRST = (DATA && DATA.times && DATA.times[0]) || "";
+let FIRST = (DATA && DATA.times && DATA.times[0]) || "";   // start of the chosen period
 // Culprit rule (Harsh): the culprit is NOT simply the cheapest channel. It is the channel that
 // started the price the MAJORITY of channels ended up matching. A channel that is cheaper on its
 // own (nobody matches it - e.g. FirstCry often) is shown as "alone below", not as the culprit.
@@ -881,7 +884,7 @@ $("dl").onclick = download;
 // ---------------- Time machine: every price of the last 7 days (DATA.S) -> the dashboard at any run time
 const LIVE = DATA ? DATA.updated : "";
 const TIMES = (DATA && DATA.times) || [];
-let TI = TIMES.length - 1;
+let TI = TIMES.length - 1, FI = 0;                  // TO and FROM time index
 const SER = {}, SKUMRP = {}, STALE = 3 * 86400e3;
 (DATA && DATA.S || []).forEach(a => {
   const x = {sku: a[0], ch: DATA.chAll[a[1]], pin: a[2], city: a[3], url: a[4], last: a[5], pts: a[6]};
@@ -900,11 +903,12 @@ function stAt(x, ti) {                              // one listing at time index
   if (tms(TIMES[ti]) - tms(TIMES[seen]) > STALE) return null;
   return {p: p[k][1], mrp: p[k][2] || null, oos: !!p[k][3], seen};
 }
-function histOf(sku, ti) {                           // {channel: [[time, lowest in-stock price, city, MRP], ...changes]}
+function histOf(sku, ti, fi) {                       // {channel: [[time, lowest in-stock price, city, MRP], ...changes]} from FROM to TO
   const by = {}, out = {};
   (SER[sku] || []).forEach(x => (by[x.ch] = by[x.ch] || []).push(x));
   Object.keys(by).forEach(ch => {
-    const L = by[ch], ev = [...new Set(L.flatMap(x => x.pts.map(p => p[0]).filter(t => t <= ti)))].sort((a, b) => a - b);
+    fi = fi || 0;
+    const L = by[ch], ev = [...new Set([fi].concat(L.flatMap(x => x.pts.map(p => p[0]).filter(t => t > fi && t <= ti))))].sort((a, b) => a - b);
     const pts = [];
     ev.forEach(t => {
       let b = null;
@@ -934,28 +938,40 @@ function applyTime(ti) {
         if (!cur || (cur[1] && !y.oos) || (cur[1] === y.oos && y.p < cur[0])) q[y.x.pin] = [y.p, y.oos, y.x.url];
       });
     });
-    r.hist = histOf(r.sku, ti);
+    r.hist = histOf(r.sku, ti, FI);
   });
-  const past = ti < TIMES.length - 1;
+  FIRST = TIMES[FI] || FIRST;
+  const past = ti < TIMES.length - 1 || FI > 0;
   document.body.classList.toggle("past", past);
   $("flive").hidden = !past;
-  $("pastnote").textContent = past ? "You are looking at the prices of " + when(TIMES[ti]) +
-    " (history). Click \u201CBack to live\u201D for the latest prices." : "";
+  $("pastnote").textContent = past ? "Period " + when(TIMES[FI]) + "  \u2192  " + when(TIMES[ti]) +
+    ". Tables show the prices at " + when(TIMES[ti]) + "; Culprit and Price history cover the whole period. Click \u201CBack to live\u201D for the latest prices." : "";
 }
 function setupTime() {
   if (!TIMES.length) { $("fdate").closest(".when").style.display = "none"; return; }
   const days = [...new Set(TIMES.map(t => t.slice(0, 10)))];
-  $("fdate").min = days[0]; $("fdate").max = days[days.length - 1];
-  const fillTimes = day => {
+  const fill = (sel, day) => {
     const idx = TIMES.map((t, i) => [t, i]).filter(x => x[0].startsWith(day)).reverse();
-    $("ftime").innerHTML = idx.map(x => '<option value="' + x[1] + '">' + x[0].slice(11) + (x[1] === TIMES.length - 1 ? " (live)" : "") + "</option>").join("");
+    $(sel).innerHTML = idx.map(x => '<option value="' + x[1] + '">' + x[0].slice(11) +
+      (x[1] === TIMES.length - 1 ? " (live)" : x[1] === 0 ? " (first)" : "") + "</option>").join("");
     return idx;
   };
-  const show = ti => { $("fdate").value = TIMES[ti].slice(0, 10); fillTimes(TIMES[ti].slice(0, 10)); $("ftime").value = ti; applyTime(ti); render(); };
-  $("fdate").onchange = () => { const idx = fillTimes($("fdate").value); if (idx.length) show(idx[0][1]); };
-  $("ftime").onchange = () => show(+$("ftime").value);
-  $("flive").onclick = () => show(TIMES.length - 1);
-  $("fdate").value = TIMES[TI].slice(0, 10); fillTimes($("fdate").value); $("ftime").value = TI;
+  const sync = () => {
+    [["fdate0", "ftime0", FI], ["fdate", "ftime", TI]].forEach(([d, t, i]) => {
+      $(d).min = days[0]; $(d).max = days[days.length - 1];
+      $(d).value = TIMES[i].slice(0, 10); fill(t, $(d).value); $(t).value = i;
+    });
+  };
+  const go = (fi, ti) => {
+    if (fi > ti) [fi, ti] = [ti, fi];                    // FROM after TO -> swap
+    FI = fi; applyTime(ti); sync(); render();
+  };
+  $("fdate0").onchange = () => { const idx = fill("ftime0", $("fdate0").value); if (idx.length) go(idx[idx.length - 1][1], TI); };
+  $("ftime0").onchange = () => go(+$("ftime0").value, TI);
+  $("fdate").onchange = () => { const idx = fill("ftime", $("fdate").value); if (idx.length) go(FI, idx[0][1]); };
+  $("ftime").onchange = () => go(FI, +$("ftime").value);
+  $("flive").onclick = () => go(0, TIMES.length - 1);
+  sync();
 }
 if (DATA && TIMES.length) applyTime(TI);
 setupTime();
@@ -1025,7 +1041,7 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
   setInterval(() => {
     fetch(location.pathname + "?v=" + Date.now(), {cache: "no-store"}).then(r => r.ok ? r.text() : "").then(t => {
       const m = t.match(/"updated":\s*"([^"]*)"/);
-      if (m && m[1] && m[1] !== LIVE && TI === TIMES.length - 1) {
+      if (m && m[1] && m[1] !== LIVE && TI === TIMES.length - 1 && FI === 0) {
         try { sessionStorage.setItem("pw_keep", JSON.stringify({v: VIEW, m: MODE, y: scrollY})); } catch (e) {}
         location.reload();
       }
