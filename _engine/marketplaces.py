@@ -313,11 +313,12 @@ def _norm(s):
 
 def _is_now(seller):
     n = _norm(seller)
-    return n == _norm(AMAZON_NOW_SELLER) or (n.startswith(_norm(AMAZON_SELLER)) and "now" in n)
+    return n.startswith(_norm(AMAZON_NOW_SELLER)) or (n.startswith(_norm(AMAZON_SELLER)) and n.endswith("now"))
 
 
 def _is_main(seller):
-    return _norm(seller) == _norm(AMAZON_SELLER)
+    # "RK World", "RK World Infocom Pvt Ltd" ... but not the Amazon Now seller
+    return _norm(seller).startswith(_norm(AMAZON_SELLER)) and not _is_now(seller)
 
 
 def parse_offers(html):
@@ -341,8 +342,12 @@ def parse_offers(html):
             txt = w.get_text() if w else ""
         m = re.search(r"[\d,]+(?:\.\d+)?", txt)
         price = float(m.group(0).replace(",", "")) if m else None
+        me = blk.select_one(".a-price.a-text-price .a-offscreen")
+        mm = re.search(r"[\d,]+(?:\.\d+)?", me.get_text() if me else "")
+        mrp = float(mm.group(0).replace(",", "")) if mm else None
         if seller and price:
-            out.append({"seller": seller, "price": price, "pinned": blk.get("id") == "aod-pinned-offer"})
+            out.append({"seller": seller, "price": price, "mrp": mrp if mrp and mrp >= price else None,
+                        "pinned": blk.get("id") == "aod-pinned-offer"})
     return title, out
 
 
@@ -371,7 +376,10 @@ async ([asins, par]) => {
           if (!tx.trim()) { const w = b.querySelector('.a-price-whole'); tx = w ? w.textContent : ''; }
           const m = tx.match(/[\d,]+(?:\.\d+)?/);
           const p = m ? parseFloat(m[0].replace(/,/g, '')) : null;
-          if (s && p) { offers.push({seller: s, price: p, pinned: b.id === 'aod-pinned-offer'}); n++; }
+          const me = b.querySelector('.a-price.a-text-price .a-offscreen');
+          const mm = me ? me.textContent.match(/[\d,]+(?:\.\d+)?/) : null;
+          const mrp = mm ? parseFloat(mm[0].replace(/,/g, '')) : null;
+          if (s && p) { offers.push({seller: s, price: p, mrp: mrp && mrp >= p ? mrp : null, pinned: b.id === 'aod-pinned-offer'}); n++; }
         });
         if (n < 10) break;
       } catch (e) { break; }
@@ -474,9 +482,15 @@ def _amazon(ids, pins, cities, log):
 
     def listing(asin, o, seller, note=""):
         return {"id": back.get(asin, asin), "name": titles.get(asin, ""), "brand": "Nat Habit", "size": "",
-                "mrp": None, "sp": o["price"], "in_stock": True, "qty": None, "seller": seller + note,
+                "mrp": o.get("mrp") or mrp_any.get(asin), "sp": o["price"], "in_stock": True, "qty": None, "seller": seller + note,
                 "url": URL["amazon"].format(asin)}
 
+    mrp_any = {}                                     # MRP shown on any offer of the product
+    for p in pins:
+        for asin, offers in (got.get(p) or {}).items():
+            for o in offers:
+                if o.get("mrp"):
+                    mrp_any.setdefault(asin, o["mrp"])
     main, default, results, sellers = {}, {}, [], {}
     for p in pins:
         now = []

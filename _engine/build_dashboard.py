@@ -196,6 +196,56 @@ def price_history(rows, cutoff_days=7):
     return out
 
 
+def price_series(rows, cutoff_days=7):
+    """Every price of the last 7 days, compact, for the time picker + history on the dashboard.
+    -> (times, series, names)
+       times  = sorted run times
+       series = [[sku, channel index, pincode, city, url, last-seen time index,
+                  [[time index, selling price, MRP, out of stock 0/1], ...only when something changed]]]"""
+    import datetime as _dt
+    times = sorted({r["Run Time"] for r in rows if r["Run Time"]})
+    if not times:
+        return [], [], {}
+    try:
+        cut = (_dt.datetime.strptime(times[-1], "%Y-%m-%d %H:%M")
+               - _dt.timedelta(days=cutoff_days)).strftime("%Y-%m-%d %H:%M")
+    except ValueError:
+        cut = ""
+    times = [t for t in times if t >= cut]
+    ti = {t: i for i, t in enumerate(times)}
+    chi = {c: i for i, c in enumerate(CHANNELS)}
+    ser, names = {}, {}
+    for r in sorted(rows, key=lambda r: r["Run Time"]):
+        if r["Run Time"] not in ti or r["Channel"] not in chi:
+            continue
+        sku = r["NH SKU"]
+        sku = sku[3:] if sku.upper().startswith("BL-") else sku
+        sp = f(r["Selling Price"])
+        if sku and (r["Status"] not in PRICED or sp is None):     # not shown / not read now -> gone
+            d = ser.get((sku, r["Channel"], r["Pincode"], r["Channel ID"]))
+            if d is not None:
+                d[5] = ti[r["Run Time"]]
+                if d[6][-1][1] is not None:
+                    d[6].append([ti[r["Run Time"]], None, None, 0])
+            continue
+        if not sku:
+            continue
+        if r["Channel Product Name"]:
+            names.setdefault(sku, r["Channel Product Name"])
+        k = (sku, r["Channel"], r["Pincode"], r["Channel ID"])
+        d = ser.get(k)
+        if d is None:
+            city = "" if r["Pincode"] == "All India" else (r["City"] or r["Pincode"])
+            d = ser[k] = [sku, chi[r["Channel"]], r["Pincode"], city,
+                          product_url(r["Channel"], r["Channel ID"], r.get("URL")), 0, []]
+        i = ti[r["Run Time"]]
+        d[5] = i
+        v = [sp, f(r["MRP"]), 1 if r["Status"] == "Out of stock" else 0]
+        if not d[6] or d[6][-1][1:] != v:
+            d[6].append([i] + v)
+    return times, list(ser.values()), names
+
+
 # product page of each channel, from the id (used when a reading has no link saved)
 PAGE = {"Amazon": "https://www.amazon.in/dp/{}", "Amazon Now": "https://www.amazon.in/dp/{}", "Flipkart": "https://www.flipkart.com/product/p/itme?pid={}",
         "Myntra": "https://www.myntra.com/{}", "Nykaa": "https://www.nykaa.com/x/p/{}",
@@ -232,7 +282,7 @@ def build(log=print, aligned_label="", tolerance=1.0):
         k = (r["Channel"], r["Channel ID"], r["Pincode"])
         if r["Run Time"] >= latest.get(k, {}).get("Run Time", ""):
             latest[k] = r
-    hist = price_history(rows, cutoff_days=7)
+    times, series, snames = price_series(rows, cutoff_days=7)
     rows = list(latest.values())
     last = {}
     for r in rows:
@@ -287,9 +337,13 @@ def build(log=print, aligned_label="", tolerance=1.0):
     cats = categories()
     pri = priority()
     crk = channel_ranks()
+    have = {d["sku"] for d in out}
+    for sku, nm in snames.items():                   # SKUs seen earlier in the week but not now
+        if sku not in have:
+            out.append({"sku": sku, "name": nm, "cells": {}, "qc": {},
+                        "ale": ev.get(sku) if ev else None, "alb": bau.get(sku)})
     for d in out:
         d["cr"] = crk.get(d["sku"], {})
-        d["hist"] = hist.get(d["sku"], {})
         d["cat"] = cats.get(d["sku"], "")
         d["tier"], d["rank"] = pri.get(d["sku"], ("", None))
 
@@ -297,6 +351,7 @@ def build(log=print, aligned_label="", tolerance=1.0):
     data = {"updated": max(last.values()) if last else "", "aligned": aligned_label,
             "eventLabel": ev_label or aligned_label, "bauLabel": bau_label, "tol": tolerance,
             "channels": chans, "rows": out, "logos": logos(log),
+            "times": times, "chAll": CHANNELS, "S": series,
             "qcApps": [c for c in QC if c in last],
             "pins": [{"pin": p, "city": c} for p, c in sorted(pins.items(), key=lambda x: (x[1], x[0]))]}
     with open(TEMPLATE, encoding="utf-8") as fh:
