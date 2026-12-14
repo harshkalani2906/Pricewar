@@ -134,6 +134,24 @@ def read_priority(path):
     return out
 
 
+def read_ranks(path):
+    """{NH SKU: revenue rank} from 1_Input/SKU Priority.xlsx (column Rank)."""
+    out = {}
+    if not os.path.exists(path):
+        return out
+    head, rows = _rows_any(path)
+    h = _h(head)
+    si, ri = h.get("nhsku"), h.get("rank")
+    if si is None or ri is None:
+        return out
+    for r in rows:
+        try:
+            out[nh_sku(_get(r, si))] = int(float(_get(r, ri)))
+        except (TypeError, ValueError):
+            pass
+    return out
+
+
 def _rows_any(path):
     import openpyxl
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)

@@ -4,7 +4,7 @@ title Price Parity Tracker - first time setup
 echo.
 echo  Installing what the QC Price Tracker needs. Takes a few minutes, once.
 echo.
-python -m pip install --upgrade pandas openpyxl xlsxwriter requests curl_cffi beautifulsoup4 playwright
+python -m pip install --upgrade pandas openpyxl xlsxwriter requests curl_cffi beautifulsoup4 playwright paho-mqtt
 python -m playwright install chromium
 echo.
 echo  ==== SETUP FINISHED ====

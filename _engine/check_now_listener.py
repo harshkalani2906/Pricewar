@@ -1,0 +1,199 @@
+"""
+"Check price now" listener - runs all the time on the spare laptop (started by SCHEDULE DAILY RUN.bat).
+
+The dashboard (from any laptop / phone) sends a request through the same free message server the
+"watching" counter uses. This script receives it, checks the request is valid (only known channel
+names and Top 10 / 20 / 50), runs the tracker for just those channels + SKUs, and sends the status
+back so the dashboard can show: queued -> running -> done.
+
+Only one check at a time. A new request while one is running is added to the next run.
+Log: 2_Output\\_Logs\\check_now.txt
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+LOG = os.path.join(ROOT, "2_Output", "_Logs", "check_now.txt")
+LOCK = os.path.join(HERE, "state", "run.lock")
+
+BROKER, PORT = "broker.hivemq.com", 8884
+if os.environ.get("PW_BROKER"):                       # testing only, e.g. localhost:8888
+    BROKER, PORT = os.environ["PW_BROKER"].split(":")[0], int(os.environ["PW_BROKER"].split(":")[1])
+BASE = "nathabit/pricewar-7f3k2q/"
+T_CHECK, T_STATUS, T_LAPTOP = BASE + "check", BASE + "status", BASE + "laptop"
+
+CHANNELS = ["amazon", "amazonnow", "flipkart", "myntra", "nykaa", "firstcry",
+            "blinkit", "zepto", "instamart", "bigbasket", "fkminutes"]
+TIERS = ["top10", "top20", "top50"]
+MIN_GAP = 120            # seconds between two checks started from the dashboard
+
+
+def log(msg):
+    line = f"[{dt.datetime.now():%d-%m %H:%M:%S}] {msg}"
+    print(line, flush=True)
+    try:
+        os.makedirs(os.path.dirname(LOG), exist_ok=True)
+        with open(LOG, "a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+    except OSError:
+        pass
+
+
+def need_paho():
+    try:
+        import paho.mqtt.client  # noqa: F401
+    except ImportError:
+        log("installing paho-mqtt (once)")
+        subprocess.call([sys.executable, "-m", "pip", "install", "--quiet", "paho-mqtt"])
+    import paho.mqtt.client as mqtt
+    return mqtt
+
+
+class Listener:
+    def __init__(self):
+        self.mqtt = need_paho()
+        self.lock = threading.Lock()
+        self.pending = None          # {"ch": set, "tier": str, "ids": [request ids]}
+        self.running = None
+        self.last_start = 0.0
+        self.wake = threading.Event()
+        try:
+            self.c = self.mqtt.Client(self.mqtt.CallbackAPIVersion.VERSION2,
+                                      client_id=f"pw_laptop_{os.getpid()}", transport="websockets")
+        except AttributeError:       # paho-mqtt 1.x
+            self.c = self.mqtt.Client(client_id=f"pw_laptop_{os.getpid()}", transport="websockets")
+        self.c.ws_set_options(path="/mqtt")
+        if not os.environ.get("PW_BROKER"):
+            self.c.tls_set()
+        self.c.will_set(T_LAPTOP, json.dumps({"online": False}), retain=True)
+        self.c.on_connect = self.on_connect
+        self.c.on_message = self.on_message
+        self.c.reconnect_delay_set(5, 120)
+
+    # ---- messages ------------------------------------------------------
+    def status(self, **kw):
+        kw["at"] = dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        try:
+            self.c.publish(T_STATUS, json.dumps(kw), retain=True)
+        except Exception:
+            pass
+
+    def heartbeat(self):
+        busy = os.path.exists(LOCK) and time.time() - os.path.getmtime(LOCK) < 3600
+        try:
+            self.c.publish(T_LAPTOP, json.dumps({"online": True, "busy": busy, "at": int(time.time() * 1000)}), retain=True)
+        except Exception:
+            pass
+
+    def on_connect(self, client, userdata, *rest):
+        log("connected to the message server - waiting for 'Check price now' requests")
+        client.subscribe(T_CHECK)
+        self.heartbeat()
+
+    def on_message(self, client, userdata, msg):
+        try:
+            d = json.loads(msg.payload.decode("utf-8"))
+        except Exception:
+            return
+        rid = str(d.get("id") or "")
+        if not re.fullmatch(r"[a-z0-9]{4,16}", rid):
+            return
+        ch = [c for c in (d.get("ch") or []) if c in CHANNELS]           # only known names, nothing else
+        tier = d.get("tier") if d.get("tier") in TIERS else None
+        if not ch or not tier:
+            self.status(id=rid, state="rejected", msg="pick at least one platform and Top 10 / 20 / 50")
+            return
+        with self.lock:
+            if self.pending:                                              # merge into the next run
+                self.pending["ch"] |= set(ch)
+                self.pending["tier"] = max(self.pending["tier"], tier, key=TIERS.index)
+                self.pending["ids"].append(rid)
+            else:
+                self.pending = {"ch": set(ch), "tier": tier, "ids": [rid]}
+            ahead = self.running is not None
+        log(f"request {rid}: {', '.join(ch)} - {tier}")
+        self.status(id=rid, state="queued",
+                    msg="waiting for the check that is running now" if ahead else "starting in a moment")
+        self.wake.set()
+
+    # ---- runs ----------------------------------------------------------
+    def worker(self):
+        while True:
+            self.wake.wait(30)
+            self.wake.clear()
+            with self.lock:
+                job = self.pending
+            if not job:
+                continue
+            gap = MIN_GAP - (time.time() - self.last_start)
+            if gap > 0:
+                time.sleep(gap)
+            # a scheduled run is going: wait for it (the tracker allows one run at a time)
+            waited = 0
+            while os.path.exists(LOCK) and time.time() - os.path.getmtime(LOCK) < 3600 and waited < 3 * 3600:
+                if waited % 60 == 0:
+                    for rid in job["ids"]:
+                        self.status(id=rid, state="queued", msg="the automatic check is running - yours starts right after it")
+                time.sleep(15)
+                waited += 15
+            with self.lock:
+                job, self.pending = self.pending, None
+                self.running = job
+            self.run(job)
+            with self.lock:
+                self.running = None
+
+    def run(self, job):
+        ch, tier = sorted(job["ch"], key=CHANNELS.index), job["tier"]
+        self.last_start = time.time()
+        t0 = time.time()
+        log(f"running: {', '.join(ch)} - {tier}")
+        for rid in job["ids"]:
+            self.status(id=rid, state="running", ch=ch, tier=tier, started=int(t0 * 1000),
+                        msg="checking prices now")
+        cmd = [sys.executable, os.path.join(HERE, "qc_price_tracker.py"), "--only", ",".join(ch), "--tier", tier]
+        env = dict(os.environ, PYTHONIOENCODING="utf-8")
+        try:
+            with open(os.path.join(ROOT, "2_Output", "_Logs", "last_check_now_run.txt"), "w", encoding="utf-8") as out:
+                code = subprocess.call(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                                       env=env, timeout=3 * 3600,
+                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except Exception as e:
+            code = -1
+            log(f"run failed: {e}")
+        mins = (time.time() - t0) / 60
+        ok = code == 0
+        log(f"finished ({'ok' if ok else 'error ' + str(code)}) in {mins:.1f} min")
+        for rid in job["ids"]:
+            self.status(id=rid, state="done" if ok else "failed", ch=ch, tier=tier, mins=round(mins, 1),
+                        msg=("done - the dashboard on GitHub updates in 2-5 minutes" if ok
+                             else "the check stopped with an error - see 2_Output\\_Logs\\last_check_now_run.txt"))
+
+    def main(self):
+        threading.Thread(target=self.worker, daemon=True).start()
+
+        def beat():
+            while True:
+                time.sleep(60)
+                self.heartbeat()
+        threading.Thread(target=beat, daemon=True).start()
+        while True:
+            try:
+                self.c.connect(BROKER, PORT, keepalive=60)
+                self.c.loop_forever(retry_first_connection=True)
+            except Exception as e:
+                log(f"message server not reachable ({e}) - trying again in 60 s")
+                time.sleep(60)
+
+
+if __name__ == "__main__":
+    Listener().main()

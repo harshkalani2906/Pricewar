@@ -289,6 +289,28 @@
   .spark .avg { fill: none; stroke: #2f6fd6; stroke-width: 2.2; vector-effect: non-scaling-stroke; }
   .spark .avgdot { fill: #2f6fd6; stroke: var(--bg); stroke-width: 2; }
   .hsum { color: var(--muted); font-size: 12px; margin: -4px 0 10px; }
+  .chkwrap { position: relative; }
+  .chkbtn { background: #b3001b; color: #fff; border: 0; border-radius: 8px; padding: 10px 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .chkbtn:hover { background: #8f0016; }
+  .chkp { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: 380px; background: var(--bg); color: var(--text);
+          border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.18); padding: 14px; font-size: 13px; }
+  .chkp[hidden] { display: none; }
+  .chkhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .chkhead b { font-size: 15px; }
+  .lap { font-size: 12px; color: var(--muted); } .lap.on { color: #1a7f4b; } .lap.off { color: #b3001b; }
+  .chklbl { font-weight: 700; margin: 10px 0 6px; display: flex; align-items: center; gap: 8px; }
+  .lnk { background: none; border: 0; color: #2f6fd6; cursor: pointer; padding: 0; font-size: 12px; font-weight: 600; }
+  .chkch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .chkch label { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; cursor: pointer; }
+  .chkch label:has(input:checked) { border-color: #b3001b; background: rgba(179,0,27,.06); }
+  .chkch img { height: 18px; width: auto; max-width: 34px; border-radius: 3px; background: #fff; }
+  .chkseg { display: flex; } .chkseg .sg { flex: 1; } .chkseg .sg:first-of-type { margin-left: 0; }
+  .chkgo { width: 100%; margin-top: 12px; background: var(--btn); color: var(--btn-tx); border: 0; border-radius: 8px; padding: 10px; font-weight: 700; cursor: pointer; }
+  .chkgo:disabled { opacity: .45; cursor: not-allowed; }
+  .chkst { margin-top: 10px; font-size: 12px; color: var(--muted); line-height: 1.45; }
+  .chkst b { color: var(--text); } .chkst .ok { color: #1a7f4b; } .chkst .bad { color: #b3001b; }
+  @media (max-width: 700px) { .right { flex-wrap: wrap; gap: 8px; } .chkwrap { position: static; }
+    .chkp { position: fixed; left: 8px; right: 8px; top: 10px; width: auto; max-height: calc(100vh - 20px); overflow: auto; } }
 </style>
 </head>
 <body>
@@ -340,6 +362,18 @@
     <span style="color:var(--oos-tx)">OOS = out of stock</span>
   </div>
   <span id="watch" class="watch" hidden title="People who have this dashboard open right now"><i class="live"></i><b id="wn">1</b> watching</span>
+  <div class="chkwrap">
+    <button id="chk" class="chkbtn" aria-expanded="false" aria-controls="chkp">&#9889; Check price now</button>
+    <div id="chkp" class="chkp" hidden>
+      <div class="chkhead"><b>Check prices now</b><span id="chklap" class="lap">&#9679; looking for the spare laptop&hellip;</span></div>
+      <div class="chklbl">Platforms <button type="button" class="lnk" id="chkall">All</button> <button type="button" class="lnk" id="chknone">None</button></div>
+      <div id="chkch" class="chkch"></div>
+      <div class="chklbl">SKUs (by revenue)</div>
+      <div class="seg chkseg" id="chktier"><button type="button" class="sg on" data-t="top10">Top 10</button><button type="button" class="sg" data-t="top20">Top 20</button><button type="button" class="sg" data-t="top50">Top 50</button></div>
+      <button id="chkgo" class="chkgo">Start check</button>
+      <div id="chkst" class="chkst"></div>
+    </div>
+  </div>
   <button id="dl">Download data</button>
   </div>
 </header>
@@ -1013,7 +1047,9 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
     } catch (e) { return; }
     const ping = () => c.connected && c.publish(TOPIC, JSON.stringify({id: me}));
     c.on("connect", () => { c.subscribe(TOPIC, () => ping()); });
+    window.PWC = c; document.dispatchEvent(new Event("pwc"));
     c.on("message", (t, m) => {
+      if (t !== TOPIC) return;
       try { const d = JSON.parse(m.toString()); if (!d.id || d.id === me) return;
             if (d.bye) delete seen[d.id]; else { const isNew = !seen[d.id]; seen[d.id] = Date.now(); if (isNew) ping(); }
             show(); } catch (e) {}
@@ -1047,6 +1083,80 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
       }
     }).catch(() => {});
   }, 120000);
+})();
+
+// ---------------- "Check price now": asks the spare laptop to check the chosen platforms right now.
+// Sent through the same message server as the "watching" counter; the laptop's listener
+// (started by SCHEDULE DAILY RUN.bat) runs the check and answers queued -> running -> done.
+(function () {
+  const BASE = "nathabit/pricewar-7f3k2q/", T_CHECK = BASE + "check", T_STATUS = BASE + "status", T_LAPTOP = BASE + "laptop";
+  const CH = [["amazon", "Amazon"], ["amazonnow", "Amazon Now"], ["flipkart", "Flipkart"], ["myntra", "Myntra"], ["nykaa", "Nykaa"],
+              ["firstcry", "FirstCry"], ["blinkit", "Blinkit"], ["zepto", "Zepto"], ["instamart", "Instamart"],
+              ["bigbasket", "BigBasket"], ["fkminutes", "FK Minutes"]];
+  const NAME = Object.fromEntries(CH), TL = {top10: "Top 10", top20: "Top 20", top50: "Top 50"};
+  let tier = "top10", lap = null, mine = null, last = null, tick = null;
+  const L = (DATA && DATA.logos) || {};
+  $("chkch").innerHTML = CH.map(([k, n]) => '<label><input type="checkbox" value="' + k + '" checked>' +
+    (L[n] ? '<img src="' + L[n] + '" alt="">' : "") + esc(n) + "</label>").join("");
+  const picked = () => [...document.querySelectorAll("#chkch input:checked")].map(i => i.value);
+  const open = v => { $("chkp").hidden = !v; $("chk").setAttribute("aria-expanded", v ? "true" : "false"); };
+  $("chk").onclick = e => { e.stopPropagation(); open($("chkp").hidden); };
+  $("chkp").onclick = e => e.stopPropagation();
+  document.addEventListener("click", () => open(false));
+  $("chkall").onclick = () => { document.querySelectorAll("#chkch input").forEach(i => i.checked = true); paint(); };
+  $("chknone").onclick = () => { document.querySelectorAll("#chkch input").forEach(i => i.checked = false); paint(); };
+  $("chkch").onchange = paint;
+  document.querySelectorAll("#chktier .sg").forEach(b => b.onclick = () => {
+    tier = b.dataset.t; document.querySelectorAll("#chktier .sg").forEach(x => x.classList.toggle("on", x === b)); });
+  const online = () => lap && lap.online && Date.now() - lap.at < 3 * 60000;
+  const ago = ms => { const m = Math.round(ms / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : Math.round(m / 60) + " h ago"; };
+  function paint() {
+    const el = $("chklap");
+    if (!window.PWC) { el.className = "lap"; el.innerHTML = "&#9679; connecting&hellip;"; }
+    else if (online()) { el.className = "lap on"; el.innerHTML = "&#9679; spare laptop online" + (lap.busy ? " · busy" : ""); }
+    else { el.className = "lap off"; el.innerHTML = "&#9679; spare laptop offline" + (lap && lap.at ? " (seen " + ago(Date.now() - lap.at) + ")" : ""); }
+    const busy = mine && (mine.state === "queued" || mine.state === "running" || mine.state === "sent");
+    $("chkgo").disabled = !window.PWC || !online() || !picked().length || busy;
+    $("chkgo").textContent = busy ? "Checking…" : picked().length ? "Start check · " + picked().length + " platform" + (picked().length > 1 ? "s" : "") + " · " + TL[tier] : "Pick a platform";
+    const s = mine || last, st = $("chkst");
+    if (!s) { st.innerHTML = online() ? "Usually takes 3–8 minutes. The dashboard updates by itself when it is done." :
+                                         "The spare laptop must be on, with SCHEDULE DAILY RUN.bat done once (it starts the listener)."; return; }
+    const who = s === mine ? "Your check" : "Last check";
+    const what = s.ch ? s.ch.map(k => NAME[k] || k).join(", ") + " · " + (TL[s.tier] || "") : "";
+    const run = s.state === "running" && s.started ? " · " + Math.max(0, Math.round((Date.now() - s.started) / 1000 / 60 * 10) / 10) + " min" : "";
+    const cls = s.state === "done" ? "ok" : (s.state === "failed" || s.state === "rejected") ? "bad" : "";
+    const label = {sent: "sent to the laptop…", queued: "queued", running: "running" + run, done: "done", failed: "failed", rejected: "not accepted"}[s.state] || s.state;
+    st.innerHTML = "<b>" + who + ":</b> <span class=\"" + cls + "\">" + esc(label) + "</span>" + (what ? "<br>" + esc(what) : "") +
+                   (s.msg ? "<br>" + esc(s.msg) : "") + (s.at && s !== mine ? "<br>" + esc(s.at) : "");
+  }
+  $("chkgo").onclick = () => {
+    const c = window.PWC, ch = picked();
+    if (!c || !c.connected || !ch.length) return;
+    const id = Math.random().toString(36).slice(2, 10);
+    mine = {id, state: "sent", ch, tier, msg: ""};
+    c.publish(T_CHECK, JSON.stringify({id, ch, tier}));
+    clearInterval(tick); tick = setInterval(paint, 5000);
+    setTimeout(() => { if (mine && mine.id === id && mine.state === "sent") { mine.state = "failed"; mine.msg = "the laptop did not answer - is it on?"; paint(); } }, 45000);
+    paint();
+  };
+  function hook() {
+    const c = window.PWC; if (!c) return;
+    const sub = () => c.subscribe([T_STATUS, T_LAPTOP]);
+    if (c.connected) sub();
+    c.on("connect", sub);
+    c.on("message", (t, m) => {
+      if (t !== T_STATUS && t !== T_LAPTOP) return;
+      let d; try { d = JSON.parse(m.toString()); } catch (e) { return; }
+      if (t === T_LAPTOP) lap = d;
+      else if (mine && d.id === mine.id) { mine = Object.assign(mine, d); if (d.state === "done" || d.state === "failed") clearInterval(tick); }
+      else last = d;
+      paint();
+    });
+    paint();
+  }
+  if (window.PWC) hook(); else document.addEventListener("pwc", hook, {once: true});
+  setInterval(paint, 30000);
+  paint();
 })();
 </script>
 </body>

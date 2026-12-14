@@ -783,7 +783,7 @@ def main():
     ap.add_argument("--login", default="", help="open a window to log in to one app")
     ap.add_argument("--no-dashboard", action="store_true")
     ap.add_argument("--serial", action="store_true", help="one app after another (slower, for testing)")
-    ap.add_argument("--tier", default="80", choices=["top50", "80", "all"],
+    ap.add_argument("--tier", default="80", choices=["top10", "top20", "top50", "80", "all"],
                     help="marketplace SKUs to check: top50 = Top 50 revenue SKUs, 80 = SKUs making 80%% of revenue "
                          "(default), all = every id in Links (from 1_Input\\SKU Priority.xlsx)")
     ap.add_argument("--dashboard-only", action="store_true", help="rebuild + open the dashboard")
@@ -842,6 +842,16 @@ def main():
         jobs = {k: v for k, v in jobs.items() if k in only}
     jobs = {k: v for k, v in jobs.items() if v}
     tiers = IN.read_priority(PRIORITY_FILE)
+    if a.tier in ("top10", "top20"):                # Top 10 / Top 20 revenue SKUs (Rank in SKU Priority.xlsx)
+        n = int(a.tier[3:])
+        ranks = IN.read_ranks(PRIORITY_FILE)
+        cut = 0
+        for k in IN.MP_KEYS:
+            ids = links.get(k, [])
+            links[k] = [i for i in ids if (ranks.get((master.get((k, i)) or {}).get("sku")) or 10**9) <= n]
+            cut += len(ids) - len(links[k])
+        log(f"SKU Priority: checking Top {n} SKUs on marketplaces ({cut} other id(s) skipped this run)")
+        tiers = {}
     if tiers and a.tier != "all":
         keep = {"Top 50"} if a.tier == "top50" else {"Top 50", "80% revenue"}
         cut = 0

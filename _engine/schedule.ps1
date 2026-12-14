@@ -36,3 +36,16 @@ Register-ScheduledTask -TaskName $name -Action $action -Trigger $trig -Settings 
     -Description "Price War (Nat Habit price parity) - $root" -Force | Out-Null
 $i = Get-ScheduledTask -TaskName $name | Get-ScheduledTaskInfo
 Write-Host ("  OK  {0,-36} next run: {1}" -f $name, $i.NextRunTime)
+
+# "Check price now" button on the dashboard: a small listener that runs all the time (starts at log-on)
+$name = "Price War - check now listener"
+$action = New-ScheduledTaskAction -Execute "wscript.exe" -Argument ('"' + (Join-Path $root "run_listener.vbs") + '"') -WorkingDirectory $root
+$trig = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+$lset = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
+        -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero)
+Register-ScheduledTask -TaskName $name -Action $action -Trigger $trig -Settings $lset `
+    -Description "Price War - answers the Check price now button - $root" -Force | Out-Null
+Get-CimInstance Win32_Process -Filter "Name like 'python%'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -like "*check_now_listener.py*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Start-Process wscript.exe -ArgumentList ('"' + (Join-Path $root "run_listener.vbs") + '"') -WorkingDirectory $root
+Write-Host ("  OK  {0,-36} started now, and at every log-on" -f $name)
