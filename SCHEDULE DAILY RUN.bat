@@ -6,6 +6,7 @@ echo.
 echo  Windows will now run Price War by itself:
 echo    - every day at 07:30          : full check (80%% revenue SKUs + all QC apps)
 echo    - every 40 minutes, day and night : Top 50 SKUs + all QC apps
+echo    - 09:47 and 17:47           : Amazon live check (all ASINs x 10 pincodes, own tab)
 echo  After every run the dashboard on GitHub updates by itself.
 echo  It also starts the listener for the dashboard button "Check price now".
 echo.

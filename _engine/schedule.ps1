@@ -37,6 +37,17 @@ Register-ScheduledTask -TaskName $name -Action $action -Trigger $trig -Settings 
 $i = Get-ScheduledTask -TaskName $name | Get-ScheduledTaskInfo
 Write-Host ("  OK  {0,-36} next run: {1}" -f $name, $i.NextRunTime)
 
+# Amazon live check (separate tab): every ASIN at 10 pincodes, 2 times a day
+$name = "Price War - Amazon live check"
+$action = New-ScheduledTaskAction -Execute "wscript.exe" -Argument ('"' + $vbs + '" --amazon-live') -WorkingDirectory $root
+$trig = @((New-ScheduledTaskTrigger -Daily -At $d.AddHours(9).AddMinutes(47)), (New-ScheduledTaskTrigger -Daily -At $d.AddHours(17).AddMinutes(47)))
+$aset = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -WakeToRun `
+        -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 3)
+Register-ScheduledTask -TaskName $name -Action $action -Trigger $trig -Settings $aset `
+    -Description "Price War - Amazon live check - $root" -Force | Out-Null
+$i = Get-ScheduledTask -TaskName $name | Get-ScheduledTaskInfo
+Write-Host ("  OK  {0,-36} next run: {1}" -f $name, $i.NextRunTime)
+
 # "Check price now" button on the dashboard: a small listener that runs all the time (starts at log-on)
 $name = "Price War - check now listener"
 $action = New-ScheduledTaskAction -Execute "wscript.exe" -Argument ('"' + (Join-Path $root "run_listener.vbs") + '"') -WorkingDirectory $root

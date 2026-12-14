@@ -551,7 +551,7 @@ def trim_history(keep_days=HISTORY_DAYS, files_days=FILES_DAYS):
     """Keeps 1 month of price history; Excel reports, run logs and debug screenshots for 7 days."""
     old = time.time() - files_days * 86400
     for pat in (os.path.join(OUT_DIR, "Price_Parity_*.xlsx"), os.path.join(OUT_DIR, "QC_Prices_*.xlsx"),
-                os.path.join(LOG_DIR, "run_*.txt"), os.path.join(DEBUG_DIR, "*.png")):
+                os.path.join(LOG_DIR, "run_*.txt"), os.path.join(LOG_DIR, "amazon_live_*.txt"), os.path.join(DEBUG_DIR, "*.png")):
         for f in glob.glob(pat):
             try:
                 if os.path.getmtime(f) < old:
@@ -690,6 +690,7 @@ def menu():
         for i, (k, n) in enumerate(MENU, 2):
             print(f"    {i:>2}  {n}")
         print("""
+     A  AMAZON LIVE CHECK - all ASINs x 10 pincodes (separate tab, not Price War)
      Q  Only quick commerce (QC apps + Amazon Now)
      M  Only marketplaces (Amazon, Flipkart, Myntra, Nykaa, FirstCry)
      T  Test run - 2 pincodes, browser windows visible
@@ -703,6 +704,8 @@ def menu():
             return None
         if c == "d":
             return ["--dashboard-only"]
+        if c == "a":
+            return ["--amazon-live"]
         args = []
         if c == "t":
             args = ["--pins", "2", "--show"]
@@ -775,6 +778,67 @@ def run_parallel(units, a):
     return results, status
 
 
+def amazon_live_run():
+    """Amazon live check (separate from Price War), then rebuild + upload the dashboard."""
+    global _log_fh
+    lock = os.path.join(STATE_DIR, "amazon_live.lock")
+    os.makedirs(STATE_DIR, exist_ok=True)
+    if os.path.exists(lock) and time.time() - os.path.getmtime(lock) < 3 * 3600:
+        print("An Amazon live check is still going - this one is skipped.")
+        return
+    with open(lock, "w") as f:
+        f.write(str(os.getpid()))
+    import atexit
+    atexit.register(lambda: os.path.exists(lock) and os.remove(lock))
+    _log_fh = open(os.path.join(LOG_DIR, f"amazon_live_{dt.datetime.now():%Y-%m-%d_%H-%M}.txt"), "w", encoding="utf-8")
+    try:
+        import amazon_live
+        amazon_live.run(log)
+    except SystemExit as e:
+        log(f"!! {e}")
+        return
+    except Exception as e:
+        log(f"!! Amazon live check stopped: {e}")
+        log(traceback.format_exc()[-800:])
+        return
+    try:
+        import build_dashboard
+        build_dashboard.build(log=log)
+    except Exception as e:
+        log(f"!! dashboard not rebuilt: {e}")
+    log("Done.")
+
+
+AMAZON_LIVE_SLOTS = [(9, 45), (17, 45)]      # Amazon live check: 2 times a day, from these times
+
+
+def ensure_amazon_live():
+    """Starts the Amazon live check in the background when today's slot (09:45 / 17:45) has not run yet.
+    Works even without its own scheduled task - the 40-minute Price War runs start it."""
+    try:
+        now = dt.datetime.now()
+        due = [now.replace(hour=h, minute=m, second=0, microsecond=0) for h, m in AMAZON_LIVE_SLOTS]
+        due = [d for d in due if d <= now < d + dt.timedelta(hours=3)]
+        if not due:
+            return
+        lock = os.path.join(STATE_DIR, "amazon_live.lock")
+        if os.path.exists(lock) and time.time() - os.path.getmtime(lock) < 3 * 3600:
+            return
+        hist = os.path.join(OUT_DIR, "amazon_live", "amazon_live_history.csv")
+        if os.path.exists(hist) and dt.datetime.fromtimestamp(os.path.getmtime(hist)) >= due[0]:
+            return                                    # already done in this slot
+        if not os.path.exists(os.path.join(IN_DIR, "Amazon ASIN List.xlsx")):
+            return
+        import subprocess
+        subprocess.Popen([sys.executable, os.path.abspath(__file__), "--amazon-live"], cwd=ROOT,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         close_fds=True, creationflags=getattr(subprocess, "DETACHED_PROCESS", 0)
+                         | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        print("Started the Amazon live check in the background")
+    except Exception as e:
+        print(f"Amazon live check not started: {e}")
+
+
 def ensure_listener():
     """Starts the dashboard's "Check price now" listener if it is not running
     (it touches _engine/state/listener.alive every minute)."""
@@ -811,6 +875,9 @@ def main():
                     help="marketplace SKUs to check: top50 = Top 50 revenue SKUs, 80 = SKUs making 80%% of revenue "
                          "(default), all = every id in Links (from 1_Input\\SKU Priority.xlsx)")
     ap.add_argument("--dashboard-only", action="store_true", help="rebuild + open the dashboard")
+    ap.add_argument("--amazon-live", action="store_true",
+                    help="Amazon live check: every ASIN in 'Amazon ASIN List.xlsx' at every pincode in "
+                         "'Amazon Live Pincodes.xlsx' (separate tab on the dashboard)")
     ap.add_argument("--worker", default="", help=argparse.SUPPRESS)
     ap.add_argument("--worker-out", default="", help=argparse.SUPPRESS)
     argv = sys.argv[1:]
@@ -832,8 +899,11 @@ def main():
         return
 
     os.makedirs(LOG_DIR, exist_ok=True)
+    if a.amazon_live:
+        return amazon_live_run()
     if not a.worker:
         ensure_listener()
+        ensure_amazon_live()
     if not a.worker:
         # only one run at a time (the 40-minute and daily runs can meet) - the browsers share profiles
         lock = os.path.join(STATE_DIR, "run.lock")

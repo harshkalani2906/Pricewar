@@ -43,6 +43,8 @@ RESULTS (folder 2_Output) - don't edit
                       3. rows that could not be read
    Detail           every channel x pincode x product
    Summary          counts per channel
+ amazon_live\   Amazon live check (separate tab): history 30 days, one Excel per run (7 days).
+                Inputs: 1_Input\Amazon ASIN List.xlsx, 1_Input\Amazon Live Pincodes.xlsx
  history\qc_price_history.csv   all runs (the dashboard reads this). Kept 30 days (older rows are deleted automatically). Excel reports and logs: 7 days.
  _Logs   run logs (send the newest one to Claude if something looks wrong)
 

@@ -325,6 +325,47 @@
   .chkst b { color: var(--text); } .chkst .ok { color: #1a7f4b; } .chkst .bad { color: #b3001b; }
   @media (max-width: 700px) { .right { flex-wrap: wrap; gap: 8px; } .chkwrap { position: static; }
     .chkp { position: fixed; left: 8px; right: 8px; top: 10px; width: auto; max-height: calc(100vh - 20px); overflow: auto; } }
+  /* ---------- Amazon live tab (separate from Price War) */
+  #amz { display: none; padding: 0 20px 30px; }
+  body.amzview #amz { display: block; }
+  body.amzview .filters, body.amzview .wrap, body.amzview #cards, body.amzview .pastnote, body.amzview #count { display: none !important; }
+  .amz-tab.on { color: #e47911; border-bottom-color: #e47911; }
+  .amzhead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 4px 0 14px; font-size: 13px; color: var(--muted); }
+  .amzhead h2 { margin: 0; font-size: 18px; color: var(--text); display: flex; align-items: center; gap: 8px; }
+  .amzhead h2 img { height: 24px; border-radius: 5px; }
+  .amzhead select, .amzhead input { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
+  .amzhead label { display: inline-flex; align-items: center; gap: 6px; }
+  .acards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .acard { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+  .acard b { display: block; font-size: 22px; } .acard span { font-size: 12px; color: var(--muted); }
+  .acard.on { outline: 2px solid var(--text); }
+  .acard.g b { color: #1a7f4b; } .acard.y b { color: #b25e00; } .acard.r b { color: #b3001b; } .acard.c b { color: #2f6fd6; }
+  .cityb { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 14px; font-size: 12px; }
+  .cityb div { min-width: 150px; } .cityb .bar { height: 6px; border-radius: 9px; background: var(--line); overflow: hidden; margin-top: 3px; }
+  .cityb .bar i { display: block; height: 100%; background: #1a7f4b; }
+  .amzwrap { overflow: auto; max-height: calc(100vh - 160px); border: 1px solid var(--line); border-radius: 10px; }
+  .amzt { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12px; }
+  .amzt th { position: sticky; top: 0; background: var(--head); z-index: 2; padding: 6px 8px; font-weight: 700; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .amzt tr.r2 th { top: 29px; font-weight: 500; font-size: 11px; color: var(--muted); }
+  .amzt td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+  .amzt td.l, .amzt th.l { text-align: left; }
+  .amzt td:first-child, .amzt th:first-child { position: sticky; left: 0; background: var(--bg); z-index: 1; }
+  .amzt th:first-child { z-index: 3; background: var(--head); }
+  .amzt .gl { border-left: 2px solid var(--line); }
+  .amzt td.pn { max-width: 260px; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+  .amzt a { color: inherit; }
+  .amzt .L { background: #e3f5e9; color: #146c3f; font-weight: 600; }
+  .amzt .N { background: #fde2e1; color: #a4161a; font-weight: 700; }
+  .amzt .O { background: #eee; color: #666; }
+  .amzt .X { background: #f3c6e8; color: #7a1f63; }
+  .amzt .Q { background: #fff4cc; color: #7a5a00; }
+  .amzt td.chg { box-shadow: inset 0 0 0 2px #2f6fd6; }
+  .amzt .cnt { font-weight: 800; } .amzt .cnt.bad { color: #b3001b; } .amzt .cnt.ok { color: #1a7f4b; }
+  .amzlegend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11px; color: var(--muted); margin: 8px 0; }
+  .amzlegend i { display: inline-block; padding: 1px 6px; border-radius: 4px; font-style: normal; margin-right: 4px; }
+  @media (prefers-color-scheme: dark) { .amzt .L { background: #17382a; color: #8fe0b0; } .amzt .N { background: #4a1f22; color: #ffb3b0; }
+    .amzt .O { background: #2c2f35; color: #aaa; } .amzt .Q { background: #44360f; color: #ffd77a; } .amzt .X { background: #47203f; color: #f3c6e8; } }
+  @media (max-width: 700px) { #amz { padding: 0 8px 24px; } .acards { grid-template-columns: 1fr 1fr; gap: 6px; } .acard { padding: 8px; } .acard b { font-size: 18px; } .amzt td.pn { display: none; } .amzt th.pnh { display: none; } }
 </style>
 </head>
 <body>
@@ -413,6 +454,7 @@
   <button class="tab" data-v="qc">QC &middot; city wise</button>
   <button class="tab culprit-tab" data-v="cul">&#x1FA78; Culprit</button>
   <button class="tab" data-v="his">&#x1F4C8; Price history</button>
+  <button class="tab amz-tab" data-v="amz">&#x1F4E6; Amazon live</button>
 </nav>
 <div class="filters">
   <span class="when" title="Pick FROM and TO (date + time, last 30 days). The tables show the prices at the TO time; history and culprit cover FROM to TO.">&#128339;
@@ -451,6 +493,7 @@
   <span class="rod"></span>
 </div>
 <div id="history"></div>
+<div id="amz"></div>
 <div class="pastnote" id="pastnote"></div>
 <div class="wrap"><table id="t"></table></div>
 <div id="cards"></div>
@@ -573,6 +616,7 @@ function setupFilters() {
     document.body.classList.toggle("qcview", VIEW === "qc");
     document.body.classList.toggle("culview", VIEW === "cul");
     document.body.classList.toggle("hisview", VIEW === "his");
+    document.body.classList.toggle("amzview", VIEW === "amz");
     document.body.classList.remove("unroll");
     if (VIEW === "his") { void document.body.offsetWidth; document.body.classList.add("unroll"); }
     render();
@@ -796,6 +840,7 @@ function renderAvgDisc(list) {
 }
 
 function render() {
+  if (VIEW === "amz") { renderAmz(); return; }
   const t = $("t");
   if (!DATA || !DATA.rows.length) { t.innerHTML = "<tr><td>No prices yet - run the tracker first.</td></tr>"; return; }
   const lab = MODE === "bau" ? "BAU" : "Event";
@@ -894,6 +939,7 @@ function loadXLSX() {
   });
 }
 function download() {
+  if (VIEW === "amz") return dlAmz();
   const {sum, det, lab} = dlTables();
   const name = "NH_Price_War_" + (VIEW === "qc" ? "QC_citywise_" : "") + lab + "_" + (DATA.updated || "").replace(/[: ]/g, "-");
   loadXLSX().then(X => {
@@ -1184,6 +1230,115 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
   setInterval(paint, 30000);
   paint();
 })();
+
+// ---------------- AMAZON LIVE tab: is every ASIN live (deliverable) at each pincode?
+// Separate data + history (2_Output/amazon_live), checked 2 times a day. Not part of Price War.
+let AZT = null, AZF = "all", AZC = "", AZQ = "", AZCHG = true;
+const AZW = {L: "Live", N: "Not deliverable", O: "Out of stock", X: "ASIN not found", "?": "Not read", "-": "Not checked"};
+function azShort(d) {
+  d = String(d || ""); if (!d) return "";
+  if (/today/i.test(d)) return "Today"; if (/tomorrow/i.test(d)) return "Tmrw";
+  const m = d.match(/(\d{1,2})\s+([A-Za-z]{3})/); return m ? m[1] + " " + m[2] : d.slice(0, 8);
+}
+function azData() {
+  const A = DATA && DATA.AL; if (!A) return null;
+  const t = AZT && A.st[AZT] ? AZT : A.times[A.times.length - 1];
+  const i = A.times.indexOf(t), prev = i > 0 ? A.st[A.times[i - 1]] : null;
+  const P = A.pins.length, S = A.st[t];
+  const pinIdx = A.pins.map((p, k) => k).filter(k => !AZC || A.pins[k].city === AZC);
+  const rows = A.asins.map((a, r) => {
+    const st = pinIdx.map(k => S[r * P + k]), pv = prev ? pinIdx.map(k => prev[r * P + k]) : null;
+    const live = st.filter(c => c === "L").length, read = st.filter(c => c !== "-" && c !== "?").length;
+    const chg = pv ? st.filter((c, j) => pv[j] !== "-" && c !== "-" && (c === "L") !== (pv[j] === "L")).length : 0;
+    return {a, r, st, pv, live, n: pinIdx.length, read, chg};
+  });
+  return {A, t, i, prev, P, pinIdx, rows};
+}
+function renderAmz() {
+  const box = $("amz"), D = azData();
+  if (!D) {
+    box.innerHTML = '<div class="empty">No Amazon live check yet. On the spare laptop: RUN PRICE TRACKER.bat → type <b>A</b> ' +
+      "(or wait for the automatic check, 2 times a day).</div>";
+    return;
+  }
+  const {A, t, rows, pinIdx} = D, L = (DATA.logos || {}).Amazon;
+  if (!$("azrun")) {
+    box.innerHTML = '<div class="amzhead"><h2>' + (L ? '<img src="' + L + '" alt="">' : "") + "Amazon live check</h2>" +
+      '<label>Check of <select id="azrun"></select></label>' +
+      '<label>City <select id="azcity"><option value="">All cities</option></select></label>' +
+      '<label><input type="checkbox" id="azchg" checked> Mark changes vs previous check</label>' +
+      '<label>Search <input id="azq" placeholder="ASIN or NH SKU"></label></div>' +
+      '<div id="azcards" class="acards"></div><div id="azcity2" class="cityb"></div>' +
+      '<div class="amzlegend"><span><i class="L">✓ 15 Dec</i>live · delivery date</span><span><i class="N">✗</i>not deliverable at this pincode</span>' +
+      '<span><i class="O">OOS</i>out of stock</span><span><i class="X">404</i>ASIN not found</span><span><i class="Q">?</i>not read</span>' +
+      '<span><i style="box-shadow: inset 0 0 0 2px #2f6fd6">&nbsp;&nbsp;</i>changed since the previous check</span></div>' +
+      '<div class="amzwrap"><table class="amzt" id="azt"></table></div>';
+    $("azcity").innerHTML += [...new Set(A.pins.map(p => p.city))].map(c => "<option>" + esc(c) + "</option>").join("");
+    $("azrun").onchange = () => { AZT = $("azrun").value; renderAmz(); };
+    $("azcity").onchange = () => { AZC = $("azcity").value; renderAmz(); };
+    $("azchg").onchange = () => { AZCHG = $("azchg").checked; renderAmz(); };
+    $("azq").oninput = () => { AZQ = $("azq").value.trim().toUpperCase(); renderAmz(); };
+  }
+  $("azrun").innerHTML = A.times.slice().reverse().map((x, k) => '<option value="' + x + '">' + when(x) + (k === 0 ? " (latest)" : "") + "</option>").join("");
+  $("azrun").value = t;
+  // cards
+  const all = rows.filter(x => x.n && x.live === x.n).length, none = rows.filter(x => x.read && x.live === 0).length;
+  const some = rows.filter(x => x.live > 0 && x.live < x.n).length, chg = rows.filter(x => x.chg).length;
+  const card = (k, cls, n, txt) => '<div class="acard ' + cls + (AZF === k ? " on" : "") + '" data-f="' + k + '"><b>' + n + "</b><span>" + txt + "</span></div>";
+  $("azcards").innerHTML = card("all", "", rows.length, "ASINs checked") + card("every", "g", all, "live at every pincode") +
+    card("some", "y", some, "live at some pincodes") + card("none", "r", none, "not live anywhere") +
+    (D.prev ? card("chg", "c", chg, "changed since previous check") : "");
+  $("azcards").querySelectorAll(".acard").forEach(c => c.onclick = () => { AZF = AZF === c.dataset.f ? "all" : c.dataset.f; renderAmz(); });
+  // city bars
+  const cities = [...new Set(pinIdx.map(k => A.pins[k].city))];
+  $("azcity2").innerHTML = cities.map(c => {
+    const ks = pinIdx.map((k, j) => [k, j]).filter(x => A.pins[x[0]].city === c);
+    let l = 0, n = 0; rows.forEach(x => ks.forEach(([k, j]) => { if (x.st[j] !== "-") { n++; if (x.st[j] === "L") l++; } }));
+    const p = n ? Math.round(l / n * 100) : 0;
+    return "<div><b>" + esc(c) + "</b> · " + p + "% live<div class=\"bar\"><i style=\"width:" + p + '%"></i></div></div>';
+  }).join("");
+  // table
+  let R = rows.filter(x => !AZQ || x.a.a.includes(AZQ) || (x.a.sku || "").toUpperCase().includes(AZQ));
+  if (AZF === "every") R = R.filter(x => x.live === x.n);
+  if (AZF === "some") R = R.filter(x => x.live > 0 && x.live < x.n);
+  if (AZF === "none") R = R.filter(x => x.read && x.live === 0);
+  if (AZF === "chg") R = R.filter(x => x.chg);
+  R.sort((a, b) => (a.live / (a.n || 1)) - (b.live / (b.n || 1)) || b.chg - a.chg || (a.a.sku || "").localeCompare(b.a.sku || ""));
+  const latest = t === A.times[A.times.length - 1];
+  let h = '<thead><tr><th class="l" rowspan="2">ASIN</th><th class="l" rowspan="2">NH SKU</th><th class="l pnh" rowspan="2">Product</th><th rowspan="2">Live</th>';
+  cities.forEach(c => h += '<th class="gl" colspan="' + pinIdx.filter(k => A.pins[k].city === c).length + '">' + esc(c) + "</th>");
+  h += '</tr><tr class="r2">' + pinIdx.map((k, j) => '<th class="' + (j === 0 || A.pins[pinIdx[j - 1]].city !== A.pins[k].city ? "gl" : "") + '">' + A.pins[k].pin + "</th>").join("") + "</tr></thead><tbody>";
+  R.slice(0, 1500).forEach(x => {
+    h += '<tr><td class="l"><a href="https://www.amazon.in/dp/' + x.a.a + '" target="_blank" rel="noopener">' + x.a.a + "</a></td>" +
+         '<td class="l">' + esc(x.a.sku || "") + '</td><td class="l pn" title="' + esc(x.a.n || "") + '">' + esc(x.a.n || "") + "</td>" +
+         '<td class="cnt ' + (x.live === x.n ? "ok" : x.live === 0 ? "bad" : "") + '">' + x.live + "/" + x.n + "</td>";
+    x.st.forEach((c, j) => {
+      const k = pinIdx[j], pin = A.pins[k].pin, det = latest ? A.last[x.a.a + "|" + pin] : null;
+      const gl = j === 0 || A.pins[pinIdx[j - 1]].city !== A.pins[k].city ? " gl" : "";
+      const was = x.pv ? x.pv[j] : "-", ch = AZCHG && x.pv && was !== "-" && c !== "-" && (c === "L") !== (was === "L");
+      const txt = c === "L" ? "✓ " + azShort(det && det[0]) : c === "N" ? "✗" : c === "O" ? "OOS" : c === "X" ? "404" : c === "?" ? "?" : "–";
+      const tip = A.pins[k].city + " " + pin + ": " + AZW[c] + (det && det[0] ? "\nDelivery: " + det[0] : "") + (det && det[1] ? "\nPrice: ₹" + Math.round(det[1]) : "") +
+                  (det && det[2] ? "\nSeller: " + det[2] : "") + (ch ? "\nPrevious check: " + AZW[was] : "");
+      h += '<td class="' + (c === "?" ? "Q" : c === "-" ? "" : c) + gl + (ch ? " chg" : "") + '" title="' + esc(tip) + '">' + txt + "</td>";
+    });
+    h += "</tr>";
+  });
+  $("azt").innerHTML = h + "</tbody>" + (R.length ? "" : '<tbody><tr><td colspan="99" class="l">Nothing matches.</td></tr></tbody>');
+  $("meta").textContent = "Amazon live check of " + when(t) + "  ·  " + A.asins.length + " ASINs × " + A.pins.length + " pincodes";
+}
+function dlAmz() {
+  const D = azData(); if (!D) return;
+  const {A, t, rows, pinIdx} = D;
+  const head = ["ASIN", "NH SKU", "Product", "Live at", "Pincodes checked"].concat(pinIdx.map(k => A.pins[k].city + " " + A.pins[k].pin));
+  const aoa = [head].concat(rows.map(x => [x.a.a, x.a.sku || "", x.a.n || "", x.live, x.n].concat(x.st.map(c => AZW[c]))));
+  loadXLSX().then(X => {
+    const wb = X.utils.book_new(), ws = X.utils.aoa_to_sheet(aoa);
+    ws["!cols"] = [{wch: 13}, {wch: 16}, {wch: 40}, {wch: 8}, {wch: 9}].concat(pinIdx.map(() => ({wch: 15})));
+    ws["!autofilter"] = {ref: X.utils.encode_range({s: {r: 0, c: 0}, e: {r: aoa.length - 1, c: head.length - 1}})};
+    X.utils.book_append_sheet(wb, ws, "Amazon live");
+    X.writeFile(wb, "NH_Amazon_Live_" + t.replace(/[: ]/g, "-") + ".xlsx");
+  }).catch(() => {});
+}
 </script>
 </body>
 </html>

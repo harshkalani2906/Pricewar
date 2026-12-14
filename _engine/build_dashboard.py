@@ -261,6 +261,15 @@ def product_url(channel, cid, url=""):
     return PAGE[channel].format(cid) if cid and channel in PAGE else ""
 
 
+def amazon_live_data(out):
+    """Amazon live check (separate tab) - from 2_Output/amazon_live/amazon_live_history.csv."""
+    try:
+        import amazon_live
+        return amazon_live.for_dashboard({d["sku"]: d.get("name") or "" for d in out})
+    except Exception:
+        return None
+
+
 def build(log=print, aligned_label="", tolerance=1.0):
     if not os.path.exists(HIST_FILE):
         log("Dashboard: no history yet")
@@ -351,7 +360,7 @@ def build(log=print, aligned_label="", tolerance=1.0):
     data = {"updated": max(last.values()) if last else "", "aligned": aligned_label,
             "eventLabel": ev_label or aligned_label, "bauLabel": bau_label, "tol": tolerance,
             "channels": chans, "rows": out, "logos": logos(log),
-            "times": times, "chAll": CHANNELS, "S": series,
+            "times": times, "chAll": CHANNELS, "S": series, "AL": amazon_live_data(out),
             "qcApps": [c for c in QC if c in last],
             "pins": [{"pin": p, "city": c} for p, c in sorted(pins.items(), key=lambda x: (x[1], x[0]))]}
     with open(TEMPLATE, encoding="utf-8") as fh:
