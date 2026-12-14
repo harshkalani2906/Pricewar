@@ -196,8 +196,8 @@ def price_history(rows, cutoff_days=7):
     return out
 
 
-def price_series(rows, cutoff_days=7):
-    """Every price of the last 7 days, compact, for the time picker + history on the dashboard.
+def price_series(rows, cutoff_days=30):
+    """Every price of the last 30 days, compact, for the time picker + history on the dashboard.
     -> (times, series, names)
        times  = sorted run times
        series = [[sku, channel index, pincode, city, url, last-seen time index,
@@ -282,7 +282,7 @@ def build(log=print, aligned_label="", tolerance=1.0):
         k = (r["Channel"], r["Channel ID"], r["Pincode"])
         if r["Run Time"] >= latest.get(k, {}).get("Run Time", ""):
             latest[k] = r
-    times, series, snames = price_series(rows, cutoff_days=7)
+    times, series, snames = price_series(rows, cutoff_days=30)
     rows = list(latest.values())
     last = {}
     for r in rows:

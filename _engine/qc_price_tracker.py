@@ -543,9 +543,13 @@ def append_history(rows):
             w.writerow(r)
 
 
-def trim_history(keep_days=7):
-    """Keeps only the last 7 days: price history rows, Excel reports, run logs, debug screenshots."""
-    old = time.time() - keep_days * 86400
+HISTORY_DAYS = 30      # price history (dashboard date range, Price history, Culprit)
+FILES_DAYS = 7         # Excel reports, run logs, debug screenshots (one per run - they add up fast)
+
+
+def trim_history(keep_days=HISTORY_DAYS, files_days=FILES_DAYS):
+    """Keeps 1 month of price history; Excel reports, run logs and debug screenshots for 7 days."""
+    old = time.time() - files_days * 86400
     for pat in (os.path.join(OUT_DIR, "Price_Parity_*.xlsx"), os.path.join(OUT_DIR, "QC_Prices_*.xlsx"),
                 os.path.join(LOG_DIR, "run_*.txt"), os.path.join(DEBUG_DIR, "*.png")):
         for f in glob.glob(pat):
