@@ -273,6 +273,39 @@ def save(rows, run_time, log):
             pass
 
 
+SALES_FILES = ("Amazon SKU Sales.csv", "Amazon SKU Sales.xlsx")
+
+
+def read_sales():
+    """{NH SKU: average monthly Amazon sales (Rs, last 3 months)} from 1_Input/Amazon SKU Sales.csv
+    (the 'sku-analysis-data' export: SKU Code | ... | Revenue - Last 3 Month | Revenue - Last Month ...)."""
+    for fn in SALES_FILES:
+        path = os.path.join(IN_DIR, fn)
+        if not os.path.exists(path):
+            continue
+        if path.endswith(".csv"):
+            with open(path, encoding="utf-8-sig") as fh:
+                rows = list(csv.reader(fh))
+        else:
+            rows = [list(r) for r in _rows(path)]
+        head = [re.sub(r"[^a-z0-9]", "", str(h or "").lower()) for h in rows[0]]
+        si = next((i for i, h in enumerate(head) if h in ("skucode", "nhsku", "sku")), None)
+        col = next((i for i, h in enumerate(head) if h in ("revenuelast3month", "revenuelast3months")), None)
+        if col is None:
+            col = next((i for i, h in enumerate(head) if h == "revenuelastmonth"), None)
+        if si is None or col is None:
+            continue
+        out = {}
+        for r in rows[1:]:
+            try:
+                sku = str(r[si]).strip()
+                out[sku[3:] if sku.upper().startswith("BL-") else sku] = float(str(r[col]).replace(",", "") or 0)
+            except (ValueError, IndexError):
+                pass
+        return out
+    return {}
+
+
 def for_dashboard(names=None):
     """Compact data for the dashboard's Amazon live tab.
     {times, pins:[{pin, city}], asins:[{a, sku, n}], st:{time: "LNOX-?" string, one char per asin x pin},
@@ -310,6 +343,10 @@ def for_dashboard(names=None):
     for r in rows:
         if r["Run Time"] == times[-1]:
             last[r["ASIN"] + "|" + r["Pincode"]] = [r["Delivery"], r["Price"], r["Seller"][:40]]
+    sales = read_sales()
+    for d in alist:
+        if d["sku"] in sales:
+            d["rv"] = round(sales[d["sku"]])
     if names:
         for d in alist:
             if not d["n"]:

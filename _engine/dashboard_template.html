@@ -360,6 +360,7 @@
   .amzt .X { background: #f3c6e8; color: #7a1f63; }
   .amzt .Q { background: #fff4cc; color: #7a5a00; }
   .amzt td.chg { box-shadow: inset 0 0 0 2px #2f6fd6; }
+  .amzt td.sv { text-align: right; font-variant-numeric: tabular-nums; } .amzt td.sv.lost { color: #b3001b; font-weight: 700; }
   .amzt .cnt { font-weight: 800; } .amzt .cnt.bad { color: #b3001b; } .amzt .cnt.ok { color: #1a7f4b; }
   .amzlegend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11px; color: var(--muted); margin: 8px 0; }
   .amzlegend i { display: inline-block; padding: 1px 6px; border-radius: 4px; font-style: normal; margin-right: 4px; }
@@ -1233,7 +1234,9 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
 
 // ---------------- AMAZON LIVE tab: is every ASIN live (deliverable) at each pincode?
 // Separate data + history (2_Output/amazon_live), checked 2 times a day. Not part of Price War.
-let AZT = null, AZF = "all", AZC = "", AZQ = "", AZCHG = true;
+let AZT = null, AZF = "all", AZC = "", AZQ = "", AZCHG = true, AZS = "lost";
+const inr = v => v == null ? "\u2013" : v >= 1e7 ? "\u20B9" + (v / 1e7).toFixed(1) + "Cr" : v >= 1e5 ? "\u20B9" + (v / 1e5).toFixed(1) + "L" :
+                 v >= 1e3 ? "\u20B9" + Math.round(v / 1e3) + "k" : "\u20B9" + Math.round(v);
 const AZW = {L: "Live", N: "Not deliverable", O: "Out of stock", X: "ASIN not found", "?": "Not read", "-": "Not checked"};
 function azShort(d) {
   d = String(d || ""); if (!d) return "";
@@ -1266,8 +1269,10 @@ function renderAmz() {
     box.innerHTML = '<div class="amzhead"><h2>' + (L ? '<img src="' + L + '" alt="">' : "") + "Amazon live check</h2>" +
       '<label>Check of <select id="azrun"></select></label>' +
       '<label>City <select id="azcity"><option value="">All cities</option></select></label>' +
+      '<label>Sort by <select id="azsort"><option value="lost">Sales \u00D7 not live (biggest loss first)</option>' +
+      '<option value="sales">Sales, highest first</option><option value="live">Least live first</option></select></label>' +
       '<label><input type="checkbox" id="azchg" checked> Mark changes vs previous check</label>' +
-      '<label>Search <input id="azq" placeholder="ASIN or NH SKU"></label></div>' +
+      '<label>Search <input id="azq" placeholder="NH SKU"></label></div>' +
       '<div id="azcards" class="acards"></div><div id="azcity2" class="cityb"></div>' +
       '<div class="amzlegend"><span><i class="L">✓ 15 Dec</i>live · delivery date</span><span><i class="N">✗</i>not deliverable at this pincode</span>' +
       '<span><i class="O">OOS</i>out of stock</span><span><i class="X">404</i>ASIN not found</span><span><i class="Q">?</i>not read</span>' +
@@ -1277,6 +1282,7 @@ function renderAmz() {
     $("azrun").onchange = () => { AZT = $("azrun").value; renderAmz(); };
     $("azcity").onchange = () => { AZC = $("azcity").value; renderAmz(); };
     $("azchg").onchange = () => { AZCHG = $("azchg").checked; renderAmz(); };
+    $("azsort").onchange = () => { AZS = $("azsort").value; renderAmz(); };
     $("azq").oninput = () => { AZQ = $("azq").value.trim().toUpperCase(); renderAmz(); };
   }
   $("azrun").innerHTML = A.times.slice().reverse().map((x, k) => '<option value="' + x + '">' + when(x) + (k === 0 ? " (latest)" : "") + "</option>").join("");
@@ -1287,7 +1293,9 @@ function renderAmz() {
   const card = (k, cls, n, txt) => '<div class="acard ' + cls + (AZF === k ? " on" : "") + '" data-f="' + k + '"><b>' + n + "</b><span>" + txt + "</span></div>";
   $("azcards").innerHTML = card("all", "", rows.length, "ASINs checked") + card("every", "g", all, "live at every pincode") +
     card("some", "y", some, "live at some pincodes") + card("none", "r", none, "not live anywhere") +
-    (D.prev ? card("chg", "c", chg, "changed since previous check") : "");
+    (D.prev ? card("chg", "c", chg, "changed since previous check") : "") +
+    (A.asins.some(a => a.rv != null) ? '<div class="acard r" title="Monthly sales of SKUs that are not live, weighted by the share of pincodes where they are not live"><b>' +
+      inr(rows.reduce((t, x) => t + (x.a.rv || 0) * (x.n ? (x.n - x.live) / x.n : 0), 0)) + "</b><span>monthly sales not live</span></div>" : "");
   $("azcards").querySelectorAll(".acard").forEach(c => c.onclick = () => { AZF = AZF === c.dataset.f ? "all" : c.dataset.f; renderAmz(); });
   // city bars
   const cities = [...new Set(pinIdx.map(k => A.pins[k].city))];
@@ -1303,14 +1311,21 @@ function renderAmz() {
   if (AZF === "some") R = R.filter(x => x.live > 0 && x.live < x.n);
   if (AZF === "none") R = R.filter(x => x.read && x.live === 0);
   if (AZF === "chg") R = R.filter(x => x.chg);
-  R.sort((a, b) => (a.live / (a.n || 1)) - (b.live / (b.n || 1)) || b.chg - a.chg || (a.a.sku || "").localeCompare(b.a.sku || ""));
+  // Sales x OOS: lost sales = monthly sales x share of pincodes where it is NOT live -> biggest first,
+  // then the rest by sales. Sales = average monthly Amazon sales, last 3 months (1_Input/Amazon SKU Sales.csv).
+  const rv = x => x.a.rv || 0, off = x => x.n ? (x.n - x.live) / x.n : 0, lost = x => rv(x) * off(x);
+  if (AZS === "sales") R.sort((a, b) => rv(b) - rv(a) || off(b) - off(a));
+  else if (AZS === "live") R.sort((a, b) => off(b) - off(a) || rv(b) - rv(a) || b.chg - a.chg);
+  else R.sort((a, b) => lost(b) - lost(a) || rv(b) - rv(a) || off(b) - off(a) || (a.a.sku || "").localeCompare(b.a.sku || ""));
   const latest = t === A.times[A.times.length - 1];
-  let h = '<thead><tr><th class="l" rowspan="2">ASIN</th><th class="l" rowspan="2">NH SKU</th><th class="l pnh" rowspan="2">Product</th><th rowspan="2">Live</th>';
+  const hasRv = A.asins.some(a => a.rv != null);
+  let h = '<thead><tr><th class="l" rowspan="2">NH SKU</th>' + (hasRv ? '<th rowspan="2" title="Average monthly Amazon sales, last 3 months">Sales / month</th>' : "") +
+          '<th rowspan="2">Live</th>';
   cities.forEach(c => h += '<th class="gl" colspan="' + pinIdx.filter(k => A.pins[k].city === c).length + '">' + esc(c) + "</th>");
   h += '</tr><tr class="r2">' + pinIdx.map((k, j) => '<th class="' + (j === 0 || A.pins[pinIdx[j - 1]].city !== A.pins[k].city ? "gl" : "") + '">' + A.pins[k].pin + "</th>").join("") + "</tr></thead><tbody>";
   R.slice(0, 1500).forEach(x => {
-    h += '<tr><td class="l"><a href="https://www.amazon.in/dp/' + x.a.a + '" target="_blank" rel="noopener">' + x.a.a + "</a></td>" +
-         '<td class="l">' + esc(x.a.sku || "") + '</td><td class="l pn" title="' + esc(x.a.n || "") + '">' + esc(x.a.n || "") + "</td>" +
+    h += '<tr><td class="l"><a href="https://www.amazon.in/dp/' + x.a.a + '" target="_blank" rel="noopener" title="Open on Amazon">' + esc(x.a.sku || "\u2013") + "</a></td>" +
+         (hasRv ? '<td class="sv' + (lost(x) > 0 ? " lost" : "") + '" title="' + (lost(x) > 0 ? "Sales at risk: about " + inr(lost(x)) + " a month" : "") + '">' + inr(x.a.rv) + "</td>" : "") +
          '<td class="cnt ' + (x.live === x.n ? "ok" : x.live === 0 ? "bad" : "") + '">' + x.live + "/" + x.n + "</td>";
     x.st.forEach((c, j) => {
       const k = pinIdx[j], pin = A.pins[k].pin, det = latest ? A.last[x.a.a + "|" + pin] : null;
@@ -1329,11 +1344,11 @@ function renderAmz() {
 function dlAmz() {
   const D = azData(); if (!D) return;
   const {A, t, rows, pinIdx} = D;
-  const head = ["ASIN", "NH SKU", "Product", "Live at", "Pincodes checked"].concat(pinIdx.map(k => A.pins[k].city + " " + A.pins[k].pin));
-  const aoa = [head].concat(rows.map(x => [x.a.a, x.a.sku || "", x.a.n || "", x.live, x.n].concat(x.st.map(c => AZW[c]))));
+  const head = ["ASIN", "NH SKU", "Product", "Sales / month (3M avg)", "Live at", "Pincodes checked"].concat(pinIdx.map(k => A.pins[k].city + " " + A.pins[k].pin));
+  const aoa = [head].concat(rows.map(x => [x.a.a, x.a.sku || "", x.a.n || "", x.a.rv == null ? null : x.a.rv, x.live, x.n].concat(x.st.map(c => AZW[c]))));
   loadXLSX().then(X => {
     const wb = X.utils.book_new(), ws = X.utils.aoa_to_sheet(aoa);
-    ws["!cols"] = [{wch: 13}, {wch: 16}, {wch: 40}, {wch: 8}, {wch: 9}].concat(pinIdx.map(() => ({wch: 15})));
+    ws["!cols"] = [{wch: 13}, {wch: 16}, {wch: 40}, {wch: 12}, {wch: 8}, {wch: 9}].concat(pinIdx.map(() => ({wch: 15})));
     ws["!autofilter"] = {ref: X.utils.encode_range({s: {r: 0, c: 0}, e: {r: aoa.length - 1, c: head.length - 1}})};
     X.utils.book_append_sheet(wb, ws, "Amazon live");
     X.writeFile(wb, "NH_Amazon_Live_" + t.replace(/[: ]/g, "-") + ".xlsx");
