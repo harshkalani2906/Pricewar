@@ -771,6 +771,26 @@ def run_parallel(units, a):
     return results, status
 
 
+def ensure_listener():
+    """Starts the dashboard's "Check price now" listener if it is not running
+    (it touches _engine/state/listener.alive every minute)."""
+    alive = os.path.join(STATE_DIR, "listener.alive")
+    vbs = os.path.join(ROOT, "run_listener.vbs")
+    try:
+        if os.path.exists(alive) and time.time() - os.path.getmtime(alive) < 5 * 60:
+            return
+        if os.name == "nt" and os.path.exists(vbs):
+            import subprocess
+            subprocess.Popen(["wscript.exe", vbs], cwd=ROOT, close_fds=True,
+                             creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+            os.makedirs(STATE_DIR, exist_ok=True)
+            with open(alive, "w") as fh:                # do not start a second one while it connects
+                fh.write("starting")
+            print("Started the 'Check price now' listener")
+    except Exception as e:
+        print(f"Could not start the 'Check price now' listener: {e}")
+
+
 def main():
     global _log_fh, PREFIX
     ap = argparse.ArgumentParser()
@@ -808,6 +828,8 @@ def main():
         return
 
     os.makedirs(LOG_DIR, exist_ok=True)
+    if not a.worker:
+        ensure_listener()
     if not a.worker:
         # only one run at a time (the 40-minute and daily runs can meet) - the browsers share profiles
         lock = os.path.join(STATE_DIR, "run.lock")

@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 LOG = os.path.join(ROOT, "2_Output", "_Logs", "check_now.txt")
 LOCK = os.path.join(HERE, "state", "run.lock")
+ALIVE = os.path.join(HERE, "state", "listener.alive")     # touched every minute - the tracker starts us if it goes stale
 
 BROKER, PORT = "broker.hivemq.com", 8884
 if os.environ.get("PW_BROKER"):                       # testing only, e.g. localhost:8888
@@ -88,6 +89,12 @@ class Listener:
             pass
 
     def heartbeat(self):
+        try:
+            os.makedirs(os.path.dirname(ALIVE), exist_ok=True)
+            with open(ALIVE, "w") as fh:
+                fh.write(str(os.getpid()))
+        except OSError:
+            pass
         busy = os.path.exists(LOCK) and time.time() - os.path.getmtime(LOCK) < 3600
         try:
             self.c.publish(T_LAPTOP, json.dumps({"online": True, "busy": busy, "at": int(time.time() * 1000)}), retain=True)
@@ -179,6 +186,7 @@ class Listener:
                              else "the check stopped with an error - see 2_Output\\_Logs\\last_check_now_run.txt"))
 
     def main(self):
+        self.heartbeat()
         threading.Thread(target=self.worker, daemon=True).start()
 
         def beat():
