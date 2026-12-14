@@ -344,9 +344,12 @@ def for_dashboard(names=None):
         if r["Run Time"] == times[-1]:
             last[r["ASIN"] + "|" + r["Pincode"]] = [r["Delivery"], r["Price"], r["Seller"][:40]]
     sales = read_sales()
+    # only the sales RANK goes to the dashboard (1 = best seller) - no sales numbers on the page
+    order_ = sorted((v, k) for k, v in sales.items() if v > 0)
+    rank = {k: i for i, (v, k) in enumerate(sorted(order_, reverse=True), 1)}
     for d in alist:
-        if d["sku"] in sales:
-            d["rv"] = round(sales[d["sku"]])
+        if d["sku"] in rank:
+            d["rk"] = rank[d["sku"]]
     if names:
         for d in alist:
             if not d["n"]:
