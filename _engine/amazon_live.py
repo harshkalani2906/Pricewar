@@ -130,6 +130,40 @@ def _sla_amazon():
     raise SystemExit("SLA Tracker v2 not found next to the QC Price Tracker folder (needed for Amazon)")
 
 
+def names_from_master():
+    """{ASIN: product name} from 1_Input/Product Master.xlsx (so Amazon titles need not be fetched)."""
+    try:
+        import inputs as IN
+        m = IN.read_master(os.path.join(IN_DIR, "Product Master.xlsx"), lambda *a: None, [])
+        return {cid: d.get("name") or "" for (k, cid), d in m.items() if k == "amazon"}
+    except Exception:
+        return {}
+
+
+def fast_read(mod, ctx, jobs, n_pins, names, log, api=True, per=15):
+    """FAST: every pincode at the same time, 15 ASINs at once per pincode, and no extra page per
+    ASIN for its title (names come from the Product Master). Direct method first; whatever Amazon
+    refuses goes through the hidden browser."""
+    st = ctx.settings
+    st["sessions"] = min(10, max(1, n_pins))
+    st["per_session"] = per
+    st.update(api_sessions=min(10, max(1, n_pins)), api_per_session=8)
+    left = list(jobs)
+    if api:
+        try:
+            import curl_cffi.requests  # noqa: F401
+            runner = mod._ApiRunner(jobs, ctx)
+            runner.main()
+            left = [j for j in jobs if j not in runner.emitted]
+        except Exception as e:
+            log(f"  direct method not used ({str(e).splitlines()[0][:100]})")
+    if left:
+        info = {a: {"name": names.get(a) or "-", "brand": "Nat Habit"} for a in {a for a, _ in left}}
+        log(f"  reading {len(left)} check(s) in the hidden browser: {st['sessions']} pincodes at once, "
+            f"{st['per_session']} ASINs at once each")
+        mod._drive_browser(mod._Runner(left, ctx, info))
+
+
 def status_of(row):
     st = row.get("Status") or "Error"
     if st == "Deliverable":
@@ -155,11 +189,21 @@ def run(log=print):
     ctx = _SlaCtx(mod, "amazon_live", log)
     jobs = [(a, p) for p, _ in pins for a in [x[0] for x in asins]]
     log(f"=== Amazon live check: {len(asins)} ASIN(s) x {len(pins)} pincode(s) = {len(jobs)} checks ===")
-    mod.run(jobs, ctx)
-    sku = dict(asins)
+    fast_read(mod, ctx, jobs, len(pins), names_from_master(), log)
     got = {}
     for r in ctx.rows:
         got[(str(r.get("PID")), str(r.get("Pincode")))] = r
+    redo = [j for j in jobs if status_of(got.get(j) or {}) == "Not read"]
+    if redo and len(redo) < len(jobs) * 0.5:                  # second, gentler pass for the few not read
+        log(f"  {len(redo)} check(s) not read - reading them again")
+        ctx.rows = []
+        fast_read(mod, ctx, redo, 4, names_from_master(), log, api=False, per=6)
+        for r in ctx.rows:
+            k = (str(r.get("PID")), str(r.get("Pincode")))
+            if status_of(r) != "Not read":
+                got[k] = r
+    sku = dict(asins)
+    names = names_from_master()
     rows, n_live = [], 0
     for p, _ in pins:
         for a, _s in asins:
@@ -170,7 +214,8 @@ def run(log=print):
                          "Pincode": p, "City": city.get(p, ""), "Status": st,
                          "Delivery": r.get("Delivery Date") or "", "TAT (days)": r.get("TAT (days)"),
                          "Fastest": r.get("Fastest Delivery") or "", "Price": r.get("Price (Rs)"),
-                         "Seller": r.get("Seller") or "", "Product Name": r.get("Product Name") or "",
+                         "Seller": r.get("Seller") or "",
+                         "Product Name": (r.get("Product Name") if r.get("Product Name") not in (None, "-") else "") or names.get(a, ""),
                          "Note": r.get("Note") or ""})
     save(rows, run_time, log)
     nr = sum(1 for r in rows if r["Status"] == "Not read")

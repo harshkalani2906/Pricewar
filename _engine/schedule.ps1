@@ -40,7 +40,7 @@ Write-Host ("  OK  {0,-36} next run: {1}" -f $name, $i.NextRunTime)
 # Amazon live check (separate tab): every ASIN at 10 pincodes, 2 times a day
 $name = "Price War - Amazon live check"
 $action = New-ScheduledTaskAction -Execute "wscript.exe" -Argument ('"' + $vbs + '" --amazon-live') -WorkingDirectory $root
-$trig = @((New-ScheduledTaskTrigger -Daily -At $d.AddHours(9).AddMinutes(47)), (New-ScheduledTaskTrigger -Daily -At $d.AddHours(17).AddMinutes(47)))
+$trig = @((New-ScheduledTaskTrigger -Daily -At $d.AddHours(9).AddMinutes(15)), (New-ScheduledTaskTrigger -Daily -At $d.AddHours(16).AddMinutes(15)))
 $aset = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -WakeToRun `
         -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 3)
 Register-ScheduledTask -TaskName $name -Action $action -Trigger $trig -Settings $aset `

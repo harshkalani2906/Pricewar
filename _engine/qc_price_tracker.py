@@ -809,22 +809,24 @@ def amazon_live_run():
     log("Done.")
 
 
-AMAZON_LIVE_SLOTS = [(9, 45), (17, 45)]      # Amazon live check: 2 times a day, from these times
+AMAZON_LIVE_SLOTS = [(9, 15), (16, 15)]      # Amazon live check: morning + after 4 pm
 
 
 def ensure_amazon_live():
-    """Starts the Amazon live check in the background when today's slot (09:45 / 17:45) has not run yet.
-    Works even without its own scheduled task - the 40-minute Price War runs start it."""
+    """Starts the Amazon live check in the background when today's slot (09:15 / 16:15) has not run yet,
+    or when it has never run. Works even without its own scheduled task - the 40-minute runs start it."""
     try:
         now = dt.datetime.now()
+        hist = os.path.join(OUT_DIR, "amazon_live", "amazon_live_history.csv")
         due = [now.replace(hour=h, minute=m, second=0, microsecond=0) for h, m in AMAZON_LIVE_SLOTS]
         due = [d for d in due if d <= now < d + dt.timedelta(hours=3)]
+        if not os.path.exists(hist):
+            due = [now - dt.timedelta(minutes=1)]      # never run yet -> run now
         if not due:
             return
         lock = os.path.join(STATE_DIR, "amazon_live.lock")
         if os.path.exists(lock) and time.time() - os.path.getmtime(lock) < 3 * 3600:
             return
-        hist = os.path.join(OUT_DIR, "amazon_live", "amazon_live_history.csv")
         if os.path.exists(hist) and dt.datetime.fromtimestamp(os.path.getmtime(hist)) >= due[0]:
             return                                    # already done in this slot
         if not os.path.exists(os.path.join(IN_DIR, "Amazon ASIN List.xlsx")):
