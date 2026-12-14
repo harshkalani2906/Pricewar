@@ -308,6 +308,20 @@
   .chkgo { width: 100%; margin-top: 12px; background: var(--btn); color: var(--btn-tx); border: 0; border-radius: 8px; padding: 10px; font-weight: 700; cursor: pointer; }
   .chkgo:disabled { opacity: .45; cursor: not-allowed; }
   .chkst { margin-top: 10px; font-size: 12px; color: var(--muted); line-height: 1.45; }
+  .pbar { height: 10px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 8px 0 4px; }
+  .pbar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #b3001b, #e8590c);
+            transition: width .8s ease; position: relative; overflow: hidden; }
+  .pbar i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent);
+                   animation: pshine 1.4s linear infinite; }
+  .pbar.ok i { background: #1a7f4b; } .pbar.ok i::after, .pbar.bad i::after { display: none; } .pbar.bad i { background: #b3001b; }
+  @keyframes pshine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+  .pline { display: flex; justify-content: space-between; font-size: 12px; } .pline b { font-size: 13px; }
+  .punits { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .punits span { border: 1px solid var(--line); border-radius: 99px; padding: 2px 8px; font-size: 11px; }
+  .punits span.d { border-color: #1a7f4b; color: #1a7f4b; }
+  .punits span.r::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%;
+                           border: 2px solid #e8590c; border-top-color: transparent; vertical-align: -1px; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   .chkst b { color: var(--text); } .chkst .ok { color: #1a7f4b; } .chkst .bad { color: #b3001b; }
   @media (max-width: 700px) { .right { flex-wrap: wrap; gap: 8px; } .chkwrap { position: static; }
     .chkp { position: fixed; left: 8px; right: 8px; top: 10px; width: auto; max-height: calc(100vh - 20px); overflow: auto; } }
@@ -406,7 +420,7 @@
     <span class="rng"><b>To</b> <input type="date" id="fdate"> <select id="ftime"></select></span>
     <button class="clear" id="flive" hidden>Back to live</button></span>
   <span class="seg" title="Which price list the colours compare against">Compare with
-    <button class="sg on" data-m="event">Event</button><button class="sg" data-m="bau">BAU</button></span>
+    <button class="sg" data-m="event">Event</button><button class="sg on" data-m="bau">BAU</button></span>
   <label>SKUs <select id="fpri"><option value="80">80% revenue SKUs</option><option value="50">Top 50 revenue</option><option value="all">All SKUs</option></select></label>
   <label>Category <select id="fcat"><option value="">All categories</option></select></label>
   <label>NH SKU <input id="fsku" list="skulist" placeholder="Type or pick an NH SKU"></label>
@@ -442,7 +456,7 @@
 <div id="cards"></div>
 <script>
 const DATA = /*__DATA__*/null;
-let VIEW = "all", MODE = "event", SORTCH = "", MASC = false, REV = false;   // REV = by total revenue   // MASC = fewest mismatches first
+let VIEW = "all", MODE = "bau", SORTCH = "", MASC = false, REV = false;   // REV = by total revenue   // MASC = fewest mismatches first
 const TOL = (DATA && DATA.tol != null) ? DATA.tol : 1;
 const $ = id => document.getElementById(id);
 const R0 = v => v == null || v === "" ? "" : Math.round(v);
@@ -548,9 +562,9 @@ function setupFilters() {
   });
   $("fsku").oninput = render;
   $("fclear").onclick = () => { ["fcat", "fsku", "fapp", "fcity", "fsort"].forEach(id => $(id).value = ""); SORTCH = ""; MASC = false; REV = false; $("fpri").value = "80"; render(); };
-  document.querySelectorAll(".sg").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".sg[data-m]").forEach(b => b.onclick = () => {
     MODE = b.dataset.m;
-    document.querySelectorAll(".sg").forEach(x => x.classList.toggle("on", x === b));
+    document.querySelectorAll(".sg[data-m]").forEach(x => x.classList.toggle("on", x === b));
     render();
   });
   document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
@@ -1119,6 +1133,8 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
     $("chkgo").disabled = !window.PWC || !online() || !picked().length || busy;
     $("chkgo").textContent = busy ? "Checking…" : picked().length ? "Start check · " + picked().length + " platform" + (picked().length > 1 ? "s" : "") + " · " + TL[tier] : "Pick a platform";
     const s = mine || last, st = $("chkst");
+    const live = s && (s.state === "running" || s.state === "queued" || s.state === "sent");
+    $("chk").innerHTML = live ? "&#9203; Checking\u2026 " + (s.state === "running" && s.pct != null ? s.pct + "%" : "") : "&#9889; Check price now";
     if (!s) { st.innerHTML = online() ? "Usually takes 3–8 minutes. The dashboard updates by itself when it is done." :
                                          "The spare laptop must be on, with SCHEDULE DAILY RUN.bat done once (it starts the listener)."; return; }
     const who = s === mine ? "Your check" : "Last check";
@@ -1126,8 +1142,18 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
     const run = s.state === "running" && s.started ? " · " + Math.max(0, Math.round((Date.now() - s.started) / 1000 / 60 * 10) / 10) + " min" : "";
     const cls = s.state === "done" ? "ok" : (s.state === "failed" || s.state === "rejected") ? "bad" : "";
     const label = {sent: "sent to the laptop…", queued: "queued", running: "running" + run, done: "done", failed: "failed", rejected: "not accepted"}[s.state] || s.state;
-    st.innerHTML = "<b>" + who + ":</b> <span class=\"" + cls + "\">" + esc(label) + "</span>" + (what ? "<br>" + esc(what) : "") +
-                   (s.msg ? "<br>" + esc(s.msg) : "") + (s.at && s !== mine ? "<br>" + esc(s.at) : "");
+    let bar = "";
+    if (s.pct != null && (s.state === "running" || s.state === "done" || s.state === "failed")) {
+      const left = s.state === "running" && s.left != null ? (s.left > 60 ? "about " + Math.ceil(s.left / 60) + " min left" : "almost done") : "";
+      bar = '<div class="pline"><b>' + s.pct + '%</b><span>' + esc(left) + "</span></div>" +
+            '<div class="pbar' + (s.state === "done" ? " ok" : s.state === "failed" ? " bad" : "") + '"><i style="width:' + Math.max(3, s.pct) + '%"></i></div>' +
+            (s.units ? '<div class="punits">' + s.units.map(u => '<span class="' + (u.done ? "d" : s.state === "running" ? "r" : "") + '">' +
+              (u.done ? "\u2713 " : "") + esc(u.n) + "</span>").join("") + "</div>" : "");
+    } else if (s.state === "queued" || s.state === "sent") {
+      bar = '<div class="pbar"><i style="width:3%"></i></div>';
+    }
+    st.innerHTML = "<b>" + who + ":</b> <span class=\"" + cls + "\">" + esc(label) + "</span>" + (what ? "<br>" + esc(what) : "") + bar +
+                   (s.msg ? esc(s.msg) : "") + (s.at && s !== mine ? "<br>" + esc(s.at) : "");
   }
   $("chkgo").onclick = () => {
     const c = window.PWC, ch = picked();

@@ -159,31 +159,104 @@ class Listener:
             with self.lock:
                 self.running = None
 
+    # ---- progress --------------------------------------------------------
+    QC = ["blinkit", "zepto", "instamart", "bigbasket", "fkminutes"]
+    MP = ["amazon", "amazonnow", "flipkart", "myntra", "nykaa", "firstcry"]
+    NAMES = {"amazon": "Amazon", "amazonnow": "Amazon Now", "flipkart": "Flipkart", "myntra": "Myntra",
+             "nykaa": "Nykaa", "firstcry": "FirstCry", "blinkit": "Blinkit", "zepto": "Zepto",
+             "instamart": "Instamart", "bigbasket": "BigBasket", "fkminutes": "FK Minutes"}
+    TIMES = os.path.join(HERE, "state", "check_now_times.json")
+
+    def expected(self, n_units, tier):
+        """Minutes a check usually takes (from earlier checks), else a safe guess."""
+        try:
+            with open(self.TIMES, encoding="utf-8") as fh:
+                past = json.load(fh)
+            same = [x["mins"] for x in past if x["tier"] == tier] or [x["mins"] for x in past]
+            if same:
+                return max(1.0, sum(same[-5:]) / len(same[-5:]))
+        except Exception:
+            pass
+        return 3.0 + 0.5 * n_units + {"top10": 0, "top20": 0.5, "top50": 1.5}.get(tier, 1)
+
+    def remember(self, tier, mins):
+        try:
+            past = []
+            if os.path.exists(self.TIMES):
+                with open(self.TIMES, encoding="utf-8") as fh:
+                    past = json.load(fh)
+            past = (past + [{"tier": tier, "mins": round(mins, 2)}])[-20:]
+            with open(self.TIMES, "w", encoding="utf-8") as fh:
+                json.dump(past, fh)
+        except Exception:
+            pass
+
     def run(self, job):
         ch, tier = sorted(job["ch"], key=CHANNELS.index), job["tier"]
         self.last_start = time.time()
         t0 = time.time()
         log(f"running: {', '.join(ch)} - {tier}")
-        for rid in job["ids"]:
-            self.status(id=rid, state="running", ch=ch, tier=tier, started=int(t0 * 1000),
-                        msg="checking prices now")
+        # the tracker checks each QC app + the marketplaces (together) as separate parts, at the same time
+        mp = [c for c in ch if c in self.MP]
+        units = [(c, self.NAMES[c]) for c in ch if c in self.QC]
+        if mp:
+            units.append(("mp", ", ".join(self.NAMES[c] for c in mp)))
+        exp = self.expected(len(units), tier) * 60
+        parts = os.path.join(ROOT, "2_Output", "_Logs", "_parts")
+
+        def progress(final=False):
+            done = []
+            for u, _ in units:
+                f = os.path.join(parts, f"{u}.json")
+                done.append(os.path.exists(f) and os.path.getmtime(f) > t0)
+            el = time.time() - t0
+            by_time = min(0.92, el / exp * 0.92)
+            by_parts = (sum(done) / len(units)) * 0.9 if len(units) > 1 else 0
+            pct = 100 if final else int(round(max(by_time, by_parts) * 100))
+            phase = ("saving the results and updating the dashboard" if len(units) > 1 and all(done)
+                     else "checking prices now")
+            left = max(0, exp - el)
+            return dict(pct=pct, units=[{"n": n, "done": bool(d)} for (u, n), d in zip(units, done)],
+                        left=int(left), msg=phase)
+
+        def send(state, **kw):
+            for rid in job["ids"]:
+                self.status(id=rid, state=state, ch=ch, tier=tier, started=int(t0 * 1000), **kw)
+
+        send("running", **progress())
         cmd = [sys.executable, os.path.join(HERE, "qc_price_tracker.py"), "--only", ",".join(ch), "--tier", tier]
         env = dict(os.environ, PYTHONIOENCODING="utf-8")
+        code = -1
         try:
             with open(os.path.join(ROOT, "2_Output", "_Logs", "last_check_now_run.txt"), "w", encoding="utf-8") as out:
-                code = subprocess.call(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
-                                       env=env, timeout=3 * 3600,
-                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                p = subprocess.Popen(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                                     env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                while True:
+                    try:
+                        code = p.wait(timeout=5)
+                        break
+                    except subprocess.TimeoutExpired:
+                        if time.time() - t0 > 3 * 3600:
+                            p.kill()
+                            break
+                        send("running", **progress())
         except Exception as e:
-            code = -1
             log(f"run failed: {e}")
         mins = (time.time() - t0) / 60
         ok = code == 0
+        if ok:
+            self.remember(tier, mins)
         log(f"finished ({'ok' if ok else 'error ' + str(code)}) in {mins:.1f} min")
-        for rid in job["ids"]:
-            self.status(id=rid, state="done" if ok else "failed", ch=ch, tier=tier, mins=round(mins, 1),
-                        msg=("done - the dashboard on GitHub updates in 2-5 minutes" if ok
-                             else "the check stopped with an error - see 2_Output\\_Logs\\last_check_now_run.txt"))
+        fin = progress(final=True)
+        if ok:
+            for u in fin["units"]:
+                u["done"] = True
+        else:
+            fin["pct"] = 0
+        fin.pop("msg", None)
+        send("done" if ok else "failed", mins=round(mins, 1), **fin,
+             msg=("done - the dashboard on GitHub updates in 2-5 minutes" if ok
+                  else "the check stopped with an error - see 2_Output\\_Logs\\last_check_now_run.txt"))
 
     def main(self):
         self.heartbeat()
