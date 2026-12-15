@@ -367,6 +367,16 @@
   @media (prefers-color-scheme: dark) { .amzt .L { background: #17382a; color: #8fe0b0; } .amzt .N { background: #4a1f22; color: #ffb3b0; }
     .amzt .O { background: #2c2f35; color: #aaa; } .amzt .Q { background: #44360f; color: #ffd77a; } .amzt .X { background: #47203f; color: #f3c6e8; } }
   @media (max-width: 700px) { #amz { padding: 0 8px 24px; } .acards { grid-template-columns: 1fr 1fr; gap: 6px; } .acard { padding: 8px; } .acard b { font-size: 18px; } .amzt td.pn { display: none; } .amzt th.pnh { display: none; } }
+  .spark .hit { fill: transparent; cursor: pointer; }
+  body.hisview #history .ctab td { background: transparent; } body.hisview #history .ctab tr:hover td { background: rgba(120,80,30,.07); }
+  .htip { position: fixed; z-index: 60; display: none; min-width: 240px; max-width: 310px; background: var(--bg); color: var(--text);
+          border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.2); padding: 10px 12px;
+          font: 13px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; pointer-events: none; }
+  .htip .th { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; } .htip .th img { height: 18px; border-radius: 3px; }
+  .htip .th span { margin-left: auto; color: var(--muted); font-size: 12px; }
+  .htip .tr { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-top: 1px solid var(--line); }
+  .htip .tr span { color: var(--muted); } .htip small { color: var(--muted); font-weight: 400; }
+  .htip .tn { margin-top: 6px; font-size: 11px; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -755,10 +765,9 @@ function renderHistory(rows) {
     pts.forEach((p, i) => { const x = X(p[0]), y = Y(p[1]); d += (i ? "H" + x.toFixed(1) + "V" + y.toFixed(1) : "M" + x.toFixed(1) + " " + y.toFixed(1)); });
     d += "H" + (W - 6);
     const dots = pts.map((p, i) => {
-      const st = stateOf(p[1], p[1], false, al), prev = i ? pts[i - 1][1] : null;
-      return '<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="4" class="pt ' + st + '"><title>' +
-             esc(ch + " · " + when(p[0]) + (p[2] ? " · " + p[2] : "") + "\n" + (prev == null ? "first reading " : "₹" + Math.round(prev) + " → ") +
-             "₹" + Math.round(p[1]) + (p[3] ? "  ·  " + pc0(dsc(p[1], p[3])) + " off MRP ₹" + Math.round(p[3]) : "") + (al ? "  (" + pct(p[1], al) + " vs " + lab + ")" : "")) + "</title></circle>";
+      const st = stateOf(p[1], p[1], false, al), cx = X(p[0]).toFixed(1), cy = Y(p[1]).toFixed(1);
+      return '<circle cx="' + cx + '" cy="' + cy + '" r="4" class="pt ' + st + '"/>' +
+             '<circle cx="' + cx + '" cy="' + cy + '" r="11" class="hit" data-ch="' + esc(ch) + '" data-i="' + i + '"/>';
     }).join("");
     const cur = pts[pts.length - 1], st = stateOf(cur[1], cur[1], false, al);
     h += '<div class="hrow"><div class="hch">' + logoImg(ch) + "<span>" + esc(ch) + "</span></div>" +
@@ -771,17 +780,48 @@ function renderHistory(rows) {
   });
   h += '</div><div class="haxis"><span>' + when(all.reduce((a, p) => p[0] < a ? p[0] : a, all[0][0])) + "</span><span>" + when(DATA.updated) + "</span></div>";
   const log = [];
-  chans.forEach(ch => r.hist[ch].forEach((p, i) => log.push({ch, t: p[0], city: p[2], from: i ? r.hist[ch][i - 1][1] : null, to: p[1], mrp: p[3]})));
+  chans.forEach(ch => r.hist[ch].forEach((p, i) => log.push({ch, t: p[0], city: p[2], from: i ? r.hist[ch][i - 1][1] : null, to: p[1], mrp: p[3],
+                                                             hi: p[4], hiCity: p[5], oos: p[6]})));
   log.sort((a, b) => b.t.localeCompare(a.t) || a.ch.localeCompare(b.ch));
   h += '<div class="lbl">Every price change (newest first)</div><table class="ctab hlog"><thead><tr><th class="lft">When</th><th class="lft">Channel</th>' +
-       '<th class="lft">City</th><th>MRP</th><th>From</th><th>To</th><th>Change</th><th>Discount</th><th>vs ' + lab + "</th></tr></thead><tbody>";
+       '<th>Lowest price</th><th class="lft">Lowest in</th><th>Highest price</th><th class="lft">Change</th><th>MRP</th><th>Discount</th><th>vs ' + lab + "</th></tr></thead><tbody>";
   log.forEach(x => {
-    const ch = x.from == null ? "first reading" : (x.to < x.from ? "▼ " : "▲ ") + "₹" + Math.abs(Math.round(x.to - x.from));
-    h += '<tr><td class="lft">' + when(x.t) + '</td><td class="lft">' + logoImg(x.ch) + " " + esc(x.ch) + '</td><td class="lft">' + esc(x.city || "All India") +
-         "</td><td>" + (x.mrp ? rs(x.mrp) : "–") + "</td><td>" + (x.from == null ? "–" : rs(x.from)) + '</td><td class="' + grade(x.to, x.to, false, al) + '">' + rs(x.to) +
-         "</td><td>" + ch + "</td><td><b>" + pc0(dsc(x.to, x.mrp)) + "</b></td><td>" + (al ? pct(x.to, al) : "–") + "</td></tr>";
+    const d = x.from == null ? 0 : Math.round(x.to - x.from);
+    const ch = x.from == null ? "First reading" : d < 0 ? "Down by " + rs(-d) + " (was " + rs(x.from) + ")" : d > 0 ? "Up by " + rs(d) + " (was " + rs(x.from) + ")" : "Highest price changed";
+    const vs = !al ? "–" : Math.abs(x.to - al) <= TOL ? "At par" : Math.round(Math.abs(x.to - al) / al * 100) + "% " + (x.to < al ? "below" : "above");
+    h += '<tr><td class="lft">' + when(x.t) + '</td><td class="lft">' + logoImg(x.ch) + " " + esc(x.ch) + '</td><td class="' + grade(x.to, x.to, false, al) + '">' + rs(x.to) +
+         '</td><td class="lft">' + esc(x.city || "All India") + "</td><td>" + (x.hi != null && Math.round(x.hi) !== Math.round(x.to) ? rs(x.hi) + " <small>" + esc(x.hiCity || "") + "</small>" : "same") +
+         '</td><td class="lft">' + ch + (x.oos ? " <small>(out of stock)</small>" : "") + "</td><td>" + (x.mrp ? rs(x.mrp) : "–") + "</td><td><b>" + pc0(dsc(x.to, x.mrp)) + "</b></td><td>" + vs + "</td></tr>";
   });
   $("history").innerHTML = h + "</tbody></table>";
+  // hover / click a point -> a clean card: when, price, lowest + highest city, change, discount, vs BAU/Event
+  const tip = $("htip") || document.body.appendChild(Object.assign(document.createElement("div"), {id: "htip", className: "htip"}));
+  const show = el => {
+    const ch = el.dataset.ch, i = +el.dataset.i, pts = r.hist[ch], p = pts[i], prev = i ? pts[i - 1] : null;
+    const row = (k, v) => '<div class="tr"><span>' + k + "</span><b>" + v + "</b></div>";
+    const diff = prev ? Math.round(p[1] - prev[1]) : 0, two = Math.round(p[4]) !== Math.round(p[1]);
+    tip.innerHTML = '<div class="th">' + logoImg(ch) + "<b>" + esc(ch) + "</b><span>" + when(p[0]) + "</span></div>" +
+      row(two ? "Lowest price" : "Price", rs(p[1]) + (p[2] ? " <small>" + esc(p[2]) + "</small>" : "")) +
+      (two ? row("Highest price", rs(p[4]) + (p[5] ? " <small>" + esc(p[5]) + "</small>" : "")) : "") +
+      row("Change", !prev ? "First reading in this period" : diff < 0 ? "Down by " + rs(-diff) + " <small>(was " + rs(prev[1]) + ")</small>"
+                     : diff > 0 ? "Up by " + rs(diff) + " <small>(was " + rs(prev[1]) + ")</small>" : "Highest price changed") +
+      (p[3] ? row("MRP", rs(p[3]) + " <small>" + pc0(dsc(p[1], p[3])) + " off</small>") : "") +
+      (al ? row(lab + " price", rs(al) + " <small>" + (Math.abs(p[1] - al) <= TOL ? "at par" : Math.round(Math.abs(p[1] - al) / al * 100) + "% " + (p[1] < al ? "below" : "above")) + "</small>") : "") +
+      (p[6] ? '<div class="tn">Out of stock everywhere at this time</div>' : "") +
+      (i < pts.length - 1 ? '<div class="tn">Stayed until ' + when(pts[i + 1][0]) + "</div>" : '<div class="tn">Still the price at ' + when(DATA.updated) + "</div>");
+    tip.style.display = "block";
+    const b = el.getBoundingClientRect(), w = tip.offsetWidth, hg = tip.offsetHeight;
+    let x = b.left + b.width / 2 - w / 2, y = b.top - hg - 8;
+    if (y < 8) y = b.bottom + 8;
+    tip.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + "px"; tip.style.top = y + "px";
+  };
+  $("history").querySelectorAll(".hit").forEach(el => {
+    el.addEventListener("mouseenter", () => show(el));
+    el.addEventListener("click", e => { e.stopPropagation(); show(el); });
+    el.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+  });
+  if (!window.__htipClose) { window.__htipClose = 1; document.addEventListener("click", () => { const t = $("htip"); if (t) t.style.display = "none"; });
+                             addEventListener("scroll", () => { const t = $("htip"); if (t) t.style.display = "none"; }, {passive: true}); }
 }
 
 // All SKUs: average discount off MRP on each channel, run by run (SKUs = the filters above)
@@ -998,18 +1038,25 @@ function stAt(x, ti) {                              // one listing at time index
   if (tms(TIMES[ti]) - tms(TIMES[seen]) > STALE) return null;
   return {p: p[k][1], mrp: p[k][2] || null, oos: !!p[k][3], seen};
 }
-function histOf(sku, ti, fi) {                       // {channel: [[time, lowest in-stock price, city, MRP], ...changes]} from FROM to TO
+// {channel: [[time, lowest price, its city, MRP, highest price, its city, all out of stock], ...]} from FROM to TO.
+// One point only where the lowest or highest price changed. In-stock listings count first; when every
+// city is out of stock the out-of-stock price is used (so stock flicker does not look like a price change).
+function histOf(sku, ti, fi) {
   const by = {}, out = {};
   (SER[sku] || []).forEach(x => (by[x.ch] = by[x.ch] || []).push(x));
   Object.keys(by).forEach(ch => {
     fi = fi || 0;
     const L = by[ch], ev = [...new Set([fi].concat(L.flatMap(x => x.pts.map(p => p[0]).filter(t => t > fi && t <= ti))))].sort((a, b) => a - b);
     const pts = [];
+    const place = x => x.pin === "All India" ? "" : x.city;
     ev.forEach(t => {
-      let b = null;
-      L.forEach(x => { const st = stAt(x, t); if (st && !st.oos && (!b || st.p < b.p)) b = Object.assign({x}, st); });
-      if (b && (!pts.length || Math.round(pts[pts.length - 1][1]) !== Math.round(b.p)))
-        pts.push([TIMES[t], b.p, b.x.pin === "All India" ? "" : b.x.city, b.mrp || SKUMRP[sku]]);
+      const all = L.map(x => { const st = stAt(x, t); return st && Object.assign({x}, st); }).filter(Boolean);
+      const live = all.filter(y => !y.oos), use = live.length ? live : all;
+      if (!use.length) return;
+      const lo = use.reduce((a, b) => b.p < a.p ? b : a), hi = use.reduce((a, b) => b.p > a.p ? b : a);
+      const last = pts[pts.length - 1];
+      if (!last || Math.round(last[1]) !== Math.round(lo.p) || Math.round(last[4]) !== Math.round(hi.p))
+        pts.push([TIMES[t], lo.p, place(lo.x), lo.mrp || SKUMRP[sku], hi.p, place(hi.x), !live.length]);
     });
     if (pts.length) out[ch] = pts;
   });

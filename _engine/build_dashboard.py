@@ -221,7 +221,12 @@ def price_series(rows, cutoff_days=30):
         sku = r["NH SKU"]
         sku = sku[3:] if sku.upper().startswith("BL-") else sku
         sp = f(r["Selling Price"])
-        if sku and (r["Status"] not in PRICED or sp is None):     # not shown / not read now -> gone
+        if sku and (r["Status"] not in PRICED or sp is None):
+            # "Check failed" / "Not live / not read" = the app could not be read this time: tells us
+            # nothing, keep the last price (otherwise history shows fake drops and jumps).
+            # Only "Not available here" means the product really is gone at that pincode.
+            if r["Status"] != "Not available here":
+                continue
             d = ser.get((sku, r["Channel"], r["Pincode"], r["Channel ID"]))
             if d is not None:
                 d[5] = ti[r["Run Time"]]
