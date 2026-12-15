@@ -1177,6 +1177,8 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
     const k = JSON.parse(sessionStorage.getItem("pw_keep") || "null"); sessionStorage.removeItem("pw_keep");
     if (k) {
       if (k.m) { const b = document.querySelector('.sg[data-m="' + k.m + '"]'); if (b) b.click(); }
+      if (k.k) $("fsku").value = k.k;
+      if (k.h) { const o = document.createElement("option"); o.value = k.h; $("fhist").appendChild(o); $("fhist").value = k.h; }
       if (k.v) { const t = document.querySelector('.tab[data-v="' + k.v + '"]'); if (t) t.click(); }
       if (k.y) setTimeout(() => scrollTo(0, k.y), 300);
     }
@@ -1186,7 +1188,7 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
     fetch(location.pathname + "?v=" + Date.now(), {cache: "no-store"}).then(r => r.ok ? r.text() : "").then(t => {
       const m = t.match(/"updated":\s*"([^"]*)"/);
       if (m && m[1] && m[1] !== LIVE && TI === TIMES.length - 1 && FI === 0) {
-        try { sessionStorage.setItem("pw_keep", JSON.stringify({v: VIEW, m: MODE, y: scrollY})); } catch (e) {}
+        try { sessionStorage.setItem("pw_keep", JSON.stringify({v: VIEW, m: MODE, y: scrollY, h: $("fhist").value, k: $("fsku").value})); } catch (e) {}
         location.reload();
       }
     }).catch(() => {});
