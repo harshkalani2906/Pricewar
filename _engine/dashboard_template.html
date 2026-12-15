@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Price War</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
 <style>
   :root {
     --bg: #ffffff; --text: #1f2328; --muted: #6b7280; --line: #e5e7eb; --head: #f6f7f9;
@@ -122,24 +121,9 @@
   th.sortable:hover { background: var(--line); }
   th.sorted { box-shadow: inset 0 -3px 0 var(--text); }
   th .arrow { display: block; font-size: 9px; line-height: 10px; color: var(--text); }
-  .blood, #culprits { display: none; }
-  body.culview .blood { display: block; } body.culview #culprits { display: block; }
+  #culprits { display: none; } body.culview #culprits { display: block; }
   body.culview .wrap, body.culview #cards { display: none !important; }
   body.culview .qconly2 { display: none !important; }
-  .culprit-tab.on { color: #b3001b; border-bottom-color: #b3001b; }
-  .blood { position: relative; margin: 0 20px 34px; height: 64px; border-radius: 10px 10px 4px 4px;
-           background: linear-gradient(180deg, #5c0010 0%, #9b0019 60%, #b3001b 100%); overflow: visible; }
-  .blood-title { position: absolute; inset: 0; display: flex; align-items: center; gap: 14px; padding: 0 22px;
-                 color: #fff; font-weight: 900; letter-spacing: 3px; font-size: 24px; text-shadow: 0 2px 0 #3a000a; }
-  .blood-title small { font-size: 12px; letter-spacing: 0; font-weight: 500; opacity: .85; text-shadow: none; }
-  .drip { position: absolute; top: 100%; width: 9px; height: 0; background: #b3001b; border-radius: 0 0 8px 8px;
-          animation: drip 3.2s ease-in infinite; }
-  .drip::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 12px; margin-left: -5px;
-                 background: #b3001b; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; opacity: 0; animation: drop 3.2s ease-in infinite;
-                 animation-delay: inherit; }
-  @keyframes drip { 0% { height: 0; } 55% { height: 22px; } 70% { height: 26px; } 100% { height: 0; } }
-  @keyframes drop { 0%, 60% { opacity: 0; transform: translateY(0); } 65% { opacity: 1; } 100% { opacity: 0; transform: translateY(46px); } }
-  @media (prefers-reduced-motion: reduce) { .drip, .drip::after { animation: none; height: 16px; } }
   #culprits { padding: 0 20px 30px; overflow-x: auto; }
   .ctab { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 1100px; }
   .ctab th { position: static; background: var(--head); font-size: 12px; }
@@ -173,8 +157,7 @@
   .tag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 8px; background: var(--head); color: var(--muted); }
   .tag.m { background: #fde8e7; color: #b3001b; }
   .empty { color: var(--muted); padding: 20px; }
-  @media (max-width: 700px) { #culprits { padding: 0 12px 24px; } .blood { margin: 0 12px 34px; }
-                              .blood-title { font-size: 18px; padding: 0 14px; } .blood-title small { display: none; } }
+  @media (max-width: 700px) { #culprits { padding: 0 12px 24px; } }
   .culonly { display: none !important; } body.culview .culonly { display: inline-flex !important; }
   .culonly input { min-width: 0 !important; flex: none !important; }
   .ctab td:nth-child(2) { white-space: nowrap; }
@@ -201,94 +184,6 @@
   #history .lbl { font-size: 11px; font-weight: 800; letter-spacing: 1px; color: var(--muted); margin: 20px 0 6px; text-transform: uppercase; }
   @media (max-width: 700px) { #history { padding: 0 12px 24px; overflow-x: auto; } .hrow { grid-template-columns: 90px minmax(0, 1fr) 64px; gap: 8px; }
                               .hch span { display: none; } .haxis { margin: 4px 64px 0 98px; } }
-  .chron { display: none; }
-  body.hisview .chron { display: flex; align-items: stretch; margin: 0 20px 18px; height: 70px; }
-  .chron .rod { width: 16px; border-radius: 8px; flex: none; z-index: 1;
-                background: linear-gradient(90deg, #4a2c10, #9a6a35 45%, #5b3a16); box-shadow: 0 2px 4px rgba(0,0,0,.35); }
-  .chron .paper { flex: 1; overflow: hidden; margin: 6px -4px; transform-origin: center;
-                  background: radial-gradient(ellipse at 20% 30%, rgba(160,110,40,.18), transparent 55%),
-                              radial-gradient(ellipse at 80% 70%, rgba(120,80,30,.16), transparent 50%), #f1e2bd;
-                  box-shadow: inset 0 0 18px rgba(110,70,20,.45); border-top: 1px solid #c9a86a; border-bottom: 1px solid #c9a86a; }
-  body.hisview.unroll .chron .paper { animation: unroll 1.4s cubic-bezier(.2,.7,.2,1) both; }
-  @keyframes unroll { from { transform: scaleX(0.02); } to { transform: scaleX(1); } }
-  .ctitle { height: 100%; display: flex; align-items: center; justify-content: center; gap: 14px; white-space: nowrap;
-            font-family: "Cinzel", Georgia, "Times New Roman", serif; color: #4a2c10; font-weight: 800; font-size: 22px; letter-spacing: 3px; }
-  .ctitle small { font-family: Georgia, serif; font-size: 12px; letter-spacing: 0; font-weight: 400; font-style: italic; color: #6b4a22; }
-  body.hisview.unroll .ctitle { animation: inkin 1.2s .9s both; }
-  @keyframes inkin { from { opacity: 0; filter: blur(3px); } to { opacity: 1; filter: blur(0); } }
-  .hourglass { width: 20px; height: 28px; animation: flip 4s ease-in-out infinite; }
-  .hourglass .sand-top { animation: drain 4s linear infinite; transform-origin: 12px 15px; }
-  .hourglass .sand-bot { animation: fill 4s linear infinite; transform-origin: 12px 29px; }
-  .hourglass .sand-fall { animation: fall 4s linear infinite; }
-  @keyframes drain { 0% { transform: scaleY(1); } 80%, 100% { transform: scaleY(0); } }
-  @keyframes fill { 0% { transform: scaleY(0); } 80%, 100% { transform: scaleY(1); } }
-  @keyframes fall { 0%, 78% { opacity: 1; } 80%, 100% { opacity: 0; } }
-  @keyframes flip { 0%, 85% { transform: rotate(0); } 100% { transform: rotate(180deg); } }
-  body.hisview #history { background: radial-gradient(ellipse at 10% 0%, rgba(160,110,40,.10), transparent 40%), #faf3e1;
-                          border: 1px solid #e3cf9f; border-radius: 6px; margin: 0 20px 30px; padding: 16px 20px 24px;
-                          font-family: Georgia, "Times New Roman", serif; color: #3b2a14; }
-  body.hisview.unroll #history { animation: inkin 1s .6s both; }
-  body.hisview #history .hhead .sku { font-family: "Cinzel", Georgia, serif; letter-spacing: 1px; }
-  body.hisview #history .spark .step { stroke: #4a2c10; }
-  body.hisview #history .hrow { border-bottom-color: #e6d4a8; }
-  body.hisview #history .ctab th { background: #efdfb6; color: #4a2c10; font-family: "Cinzel", Georgia, serif; }
-  body.hisview #history .ctab td { border-bottom-color: #ead9ae; }
-  body.hisview #history .lbl { font-family: "Cinzel", Georgia, serif; color: #6b4a22; }
-  @media (prefers-color-scheme: dark) {
-    body.hisview #history { background: #2a2216; border-color: #5a4626; color: #efdfb6; }
-    body.hisview #history .ctab th { background: #3a2f1d; color: #efdfb6; }
-    body.hisview #history .spark .step { stroke: #efdfb6; }
-    body.hisview #history .hrow, body.hisview #history .ctab td { border-bottom-color: #4a3b22; }
-  }
-  @media (prefers-reduced-motion: reduce) { .chron .paper, .ctitle, #history, .hourglass, .hourglass * { animation: none !important; } }
-  @media (max-width: 700px) { body.hisview .chron { margin: 0 12px 14px; height: 56px; } .ctitle { font-size: 15px; gap: 8px; letter-spacing: 1px; }
-                              .ctitle small { display: none; } body.hisview #history { margin: 0 8px 24px; padding: 12px 10px; } }
-  /* ---------- live viewers + "war has started" banner (shown when more than 3 people have the dashboard open) */
-  .watch { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); border: 1px solid var(--line);
-           border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
-  .watch .live { width: 8px; height: 8px; border-radius: 50%; background: #22a06b; animation: livepulse 1.6s infinite; }
-  .watch.hot { color: #b3001b; border-color: #f3b6b1; background: #fde8e7; font-weight: 700; } .watch.hot .live { background: #e0182d; }
-  @keyframes livepulse { 0% { box-shadow: 0 0 0 0 rgba(34,160,107,.6); } 100% { box-shadow: 0 0 0 8px rgba(34,160,107,0); } }
-  .warban { position: relative; overflow: hidden; margin: 0 20px 10px; border-radius: 12px; color: #fff; height: 92px;
-            background: linear-gradient(100deg, #5c0010, #b3001b 35%, #e8590c 70%, #5c0010); background-size: 220% 100%;
-            animation: warbg 3s linear infinite, warshake .6s 1; display: flex; align-items: center; justify-content: center; gap: 18px; }
-  .warban[hidden] { display: none; }
-  @keyframes warbg { from { background-position: 0 0; } to { background-position: 220% 0; } }
-  @keyframes warshake { 0%,100% { transform: none; } 15% { transform: translate(-8px,2px) rotate(-.6deg); } 30% { transform: translate(7px,-2px) rotate(.6deg); }
-                        45% { transform: translate(-5px,1px); } 60% { transform: translate(4px,-1px); } 75% { transform: translate(-2px,0); } }
-  .warban .wsw { width: 120px; height: 84px; flex: none; }
-  .warban .wsw .l { transform-origin: 20px 78px; animation: swl 1.2s ease-in-out infinite; }
-  .warban .wsw .r { transform-origin: 100px 78px; animation: swr 1.2s ease-in-out infinite; }
-  @keyframes swl { 0%,100% { transform: rotate(-28deg); } 45% { transform: rotate(14deg); } 55% { transform: rotate(10deg); } }
-  @keyframes swr { 0%,100% { transform: rotate(28deg); } 45% { transform: rotate(-14deg); } 55% { transform: rotate(-10deg); } }
-  .warban .spark { transform-origin: 60px 30px; animation: spark 1.2s ease-out infinite; opacity: 0; }
-  @keyframes spark { 0%,40% { opacity: 0; transform: scale(.2); } 46% { opacity: 1; transform: scale(1.3); } 70%,100% { opacity: 0; transform: scale(.6); } }
-  .warban .wtxt { text-align: center; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
-  .warban .wtxt b { display: block; font-size: 28px; font-weight: 900; letter-spacing: 4px; animation: wpop 1.2s ease-in-out infinite; }
-  .warban .wtxt span { font-size: 13px; opacity: .95; }
-  @keyframes wpop { 0%,40%,100% { transform: scale(1); } 46% { transform: scale(1.08); } }
-  .warban .wx { position: absolute; top: 6px; right: 10px; background: none; border: 0; color: #fff; font-size: 20px; cursor: pointer; opacity: .8; }
-  .ember { position: absolute; bottom: -6px; width: 5px; height: 5px; border-radius: 50%; background: #ffd23f; box-shadow: 0 0 6px #ffb347; animation: ember 2.6s linear infinite; }
-  @keyframes ember { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-100px) translateX(14px); opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .warban, .warban * { animation: none !important; } .warban .spark { opacity: 1; } }
-  @media (max-width: 700px) { .warban { margin: 0 8px 8px; height: 78px; gap: 6px; } .warban .wsw { width: 70px; height: 50px; }
-                              .warban .wtxt b { font-size: 18px; letter-spacing: 2px; } .warban .wtxt span { font-size: 11px; } }
-  a.go { color: inherit; text-decoration: none; display: block; cursor: pointer; }
-  a.go:hover { text-decoration: underline; text-underline-offset: 3px; }
-  .chips a.go { display: inline-block; }
-  .when { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
-  .rng { display: inline-flex; align-items: center; gap: 6px; } .rng b { font-weight: 600; color: var(--muted); min-width: 34px; }
-  @media (max-width: 700px) { .when { width: 100%; } .rng { width: 100%; } .rng input, .rng select { flex: 1; min-width: 0; } }
-  .when input, .when select { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
-  body.past .when input, body.past .when select { border-color: #b3001b; box-shadow: 0 0 0 2px #fde8e7; }
-  .pastnote { display: none; margin: 0 20px 10px; padding: 8px 12px; border-radius: 8px; background: #fff4d6; color: #7a5200; font-size: 13px; }
-  body.past .pastnote { display: block; }
-  .hnow .dsc { display: block; font-size: 12px; font-weight: 700; color: var(--text); }
-  .dtable { min-width: 560px; margin-top: 6px; }
-  .dtable img { height: 18px; width: auto; max-width: 36px; vertical-align: middle; border-radius: 3px; background: #fff; }
-  .spark .avg { fill: none; stroke: #2f6fd6; stroke-width: 2.2; vector-effect: non-scaling-stroke; }
-  .spark .avgdot { fill: #2f6fd6; stroke: var(--bg); stroke-width: 2; }
-  .hsum { color: var(--muted); font-size: 12px; margin: -4px 0 10px; }
   .chkwrap { position: relative; }
   .chkbtn { background: #b3001b; color: #fff; border: 0; border-radius: 8px; padding: 10px 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
   .chkbtn:hover { background: #8f0016; }
@@ -380,19 +275,70 @@
   .htip .tr { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-top: 1px solid var(--line); }
   .htip .tr span { color: var(--muted); } .htip small { color: var(--muted); font-weight: 400; }
   .htip .tn { margin-top: 6px; font-size: 11px; color: var(--muted); }
+  /* ===== clean, Apple-like layout ===== */
+  a.go { color: inherit; text-decoration: none; } a.go:hover { text-decoration: underline; }
+  :root { --pill: #e8e8ed; --pill-tx: #1d1d1f; --accent: #0071e3; --sheet: rgba(255,255,255,.97); }
+  @media (prefers-color-scheme: dark) { :root { --pill: #2c2c2e; --pill-tx: #f5f5f7; --sheet: rgba(36,36,38,.97); } }
+  body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  header.top { position: sticky; top: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+               padding: 14px 20px 12px; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: saturate(180%) blur(20px);
+               -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--line); flex-wrap: nowrap; }
+  .brandcol { display: flex; flex-direction: column; gap: 12px; }
+  h1 { text-transform: none; letter-spacing: -.01em; font-size: 20px; }
+  .modeseg { display: inline-flex; background: var(--pill); border-radius: 12px; padding: 3px; width: 280px; }
+  .modeseg .sg { flex: 1; background: transparent; color: var(--pill-tx); border: 0; border-radius: 10px; padding: 10px 0; font-size: 17px; font-weight: 600; margin: 0; }
+  .modeseg .sg.on { background: var(--bg); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+  .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; padding-top: 6px; }
+  .tb { background: var(--pill); color: var(--pill-tx); border: 0; border-radius: 999px; padding: 8px 15px; font-size: 13px; font-weight: 600;
+        display: inline-flex; align-items: center; gap: 6px; transition: background .15s; }
+  .tb:hover { filter: brightness(.96); } .tb.on, .tb.open { background: var(--pill-tx); color: var(--bg); }
+  .tb.chkbtn { background: #b3001b; color: #fff; } .tb.chkbtn:hover { background: #8f0016; filter: none; }
+  .badge { background: var(--accent); color: #fff; border-radius: 999px; font-size: 11px; font-style: normal; padding: 0 6px; line-height: 17px; }
+  .pop { position: relative; }
+  .sheet { position: absolute; right: 0; top: calc(100% + 10px); width: 360px; background: var(--sheet); color: var(--text);
+           backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid var(--line); border-radius: 16px;
+           box-shadow: 0 20px 48px rgba(0,0,0,.18); padding: 14px 16px; z-index: 60; font-size: 14px; }
+  .sheet[hidden] { display: none; }
+  .sheet h4 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .sheet .row { display: flex !important; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .sheet .row.qconly, .sheet .row.culonly, .sheet .row.hisonly { display: none !important; }
+  body.qcview .sheet .row.qconly, body.culview .sheet .row.culonly, body.hisview .sheet .row.hisonly { display: flex !important; }
+  .sheet select, .sheet input:not([type=checkbox]) { font: inherit; font-size: 14px; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+           border-radius: 9px; padding: 7px 9px; width: 200px; min-width: 0; }
+  .sheet .rng { display: inline-flex; gap: 6px; } .sheet .rng input { width: 140px; } .sheet .rng select { width: 90px; }
+  .sheet input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
+  .sheetbtn { width: 100%; margin-top: 10px; background: var(--pill); color: var(--accent); border: 0; border-radius: 10px; padding: 9px; font-weight: 600; }
+  .opt { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 9px; cursor: pointer; }
+  .opt:hover { background: var(--pill); } .opt small { color: var(--muted); font-weight: 400; margin-left: auto; }
+  .opt.on { font-weight: 600; } .opt.on::after { content: "\2713"; color: var(--accent); font-weight: 700; }
+  body.culview .sortpop, body.hisview .sortpop, body.amzview .sortpop, body.amzview .datepop, body.amzview .filtpop { display: none; }
+  nav.tabs { display: flex; gap: 6px; padding: 12px 20px 6px; border: 0; margin: 0; overflow-x: auto; }
+  nav.tabs .tab { background: transparent; color: var(--muted); border: 0; border-radius: 999px; padding: 7px 15px; font-weight: 600; white-space: nowrap; }
+  nav.tabs .tab:hover { color: var(--text); } nav.tabs .tab.on { background: var(--pill-tx); color: var(--bg); }
+  .subbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 4px 20px 10px; color: var(--muted); font-size: 12px; }
+  .subbar .legend { margin-left: auto; font-size: 12px; }
+  .chkp { top: calc(100% + 10px); border-radius: 16px; }
+  #history { background: none !important; border: 0 !important; }
+  @media (max-width: 700px) {
+    header.top { flex-direction: column; gap: 10px; padding: 12px; position: static; backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
+    .sheet { z-index: 200; box-shadow: 0 -10px 40px rgba(0,0,0,.25); }
+    .brandcol { width: 100%; } .modeseg { width: 100%; }
+    .toolbar { justify-content: flex-start; width: 100%; padding: 0; }
+    .sheet, .chkp { position: fixed; left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 78vh; overflow: auto; }
+    .sheet select, .sheet input:not([type=checkbox]) { width: 60%; }
+    nav.tabs { padding: 8px 12px 4px; } .subbar { padding: 4px 12px 8px; } .subbar .legend { margin-left: 0; }
+  }
 </style>
 </head>
 <body>
-<header>
+<header class="top">
+<div class="brandcol">
 <div class="brand">
     <img class="nh" src="data:image/png;base64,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" alt="Nat Habit">
     <span class="sep"></span>
     <svg viewBox="0 0 100 76" aria-hidden="true" id="katanas">
       <defs><linearGradient id="blade" x1="0" x2="1"><stop offset="0" stop-color="#9aa3ad"/><stop offset="0.5" stop-color="#eef1f4"/><stop offset="1" stop-color="#b9c0c8"/></linearGradient></defs>
       <g transform="translate(22,62)"><g>
-        <animateTransform attributeName="transform" type="rotate" dur="2.4s" repeatCount="indefinite"
-          values="10;10;38;31;10" keyTimes="0;0.35;0.5;0.62;1" calcMode="spline"
-          keySplines="0 0 1 1;0.6 0 1 1;0 0 0.4 1;0.4 0 0.2 1"/>
         <g>
       <path d="M-1.6 -12 Q-3.6 -44 1.2 -74 L3.2 -66 Q1.4 -42 1.8 -12 Z" fill="url(#blade)" stroke="#8a929c" stroke-width="0.5"/>
       <path d="M1.2 -74 L3.2 -66 Q1.4 -42 1.8 -12 L1 -12 Q0.6 -42 2.3 -67 Z" fill="#ffffff" opacity="0.7"/>
@@ -403,9 +349,6 @@
     </g>
       </g></g>
       <g transform="translate(78,62) scale(-1,1)"><g>
-        <animateTransform attributeName="transform" type="rotate" dur="2.4s" repeatCount="indefinite"
-          values="10;10;38;31;10" keyTimes="0;0.35;0.5;0.62;1" calcMode="spline"
-          keySplines="0 0 1 1;0.6 0 1 1;0 0 0.4 1;0.4 0 0.2 1"/>
         <g>
       <path d="M-1.6 -12 Q-3.6 -44 1.2 -74 L3.2 -66 Q1.4 -42 1.8 -12 Z" fill="url(#blade)" stroke="#8a929c" stroke-width="0.5"/>
       <path d="M1.2 -74 L3.2 -66 Q1.4 -42 1.8 -12 L1 -12 Q0.6 -42 2.3 -67 Z" fill="#ffffff" opacity="0.7"/>
@@ -416,23 +359,39 @@
     </g>
       </g></g>
       <g transform="translate(50,22)" opacity="0">
-        <animate attributeName="opacity" dur="2.4s" repeatCount="indefinite" values="0;0;1;0;0" keyTimes="0;0.48;0.5;0.6;1"/>
         <path d="M0 -11 L2 -2 L11 0 L2 2 L0 11 L-2 2 L-11 0 L-2 -2 Z" fill="#ffd23f"/>
         <circle r="2.6" fill="#ffffff"/>
       </g>
     </svg>
     <h1>Price War<small>Nat Habit price parity across 11 channels</small></h1>
   </div>
-  <div class="meta" id="meta"></div>
-  <div class="right">
-  <div class="legend">
-    <span title="Darker = bigger gap from the Event/BAU price: up to 5%, 5-10%, 10-20%, over 20%">Below <span class="scale"><i class="low1"></i><i class="low2"></i><i class="low3"></i><i class="low4"></i></span></span>
-    <span title="Darker = bigger gap from the Event/BAU price: up to 5%, 5-10%, 10-20%, over 20%">Above <span class="scale"><i class="high1"></i><i class="high2"></i><i class="high3"></i><i class="high4"></i></span></span>
-    <span style="color:var(--oos-tx)">OOS = out of stock</span>
-  </div>
-  <span id="watch" class="watch" hidden title="People who have this dashboard open right now"><i class="live"></i><b id="wn">1</b> watching</span>
+  <div class="modeseg" role="group" aria-label="Compare with"><button class="sg" data-m="event">Event</button><button class="sg on" data-m="bau">BAU</button></div>
+</div>
+<div class="toolbar">
+  <div class="pop datepop"><button class="tb" id="bdate" data-sheet="sdate">&#128197; <span id="bdatet">Live</span></button>
+    <div class="sheet" id="sdate" hidden><h4>Time range</h4>
+      <div class="row"><span>From</span><span class="rng"><input type="date" id="fdate0"><select id="ftime0"></select></span></div>
+      <div class="row"><span>To</span><span class="rng"><input type="date" id="fdate"><select id="ftime"></select></span></div>
+      <button class="sheetbtn" id="flive" hidden>Back to live</button>
+    </div></div>
+  <div class="pop filtpop"><button class="tb" id="bfilt" data-sheet="sfilt">Filter <i class="badge" id="fbadge" hidden></i></button>
+    <div class="sheet" id="sfilt" hidden><h4>Filter</h4>
+      <label class="row hisonly"><span>SKU chart</span><select id="fhist"></select></label>
+      <label class="row"><span>SKUs</span><select id="fpri"><option value="80">80% revenue SKUs</option><option value="50">Top 50 revenue</option><option value="all">All SKUs</option></select></label>
+      <label class="row"><span>Category</span><select id="fcat"><option value="">All categories</option></select></label>
+      <label class="row"><span>NH SKU</span><input id="fsku" list="skulist" placeholder="Type or pick"></label>
+      <datalist id="skulist"></datalist>
+      <label class="row qconly"><span>App</span><select id="fapp"><option value="">All apps</option></select></label>
+      <label class="row qconly"><span>City</span><select id="fcity"><option value="">All cities</option></select></label>
+      <label class="row culonly"><span>Only price wars</span><input type="checkbox" id="fwar"></label>
+      <button class="sheetbtn" id="fclear">Reset filters</button>
+    </div></div>
+  <div class="pop sortpop"><button class="tb" id="bsort" data-sheet="ssort">Sort</button>
+    <div class="sheet" id="ssort" hidden><h4>Sort by</h4><div id="sortlist"></div>
+      <select id="fsort" hidden><option value="">Most mismatches</option><option value="~asc">Fewest mismatches</option><option value="~rev">Total revenue (highest first)</option></select>
+    </div></div>
   <div class="chkwrap">
-    <button id="chk" class="chkbtn" aria-expanded="false" aria-controls="chkp">&#9889; Check price now</button>
+    <button id="chk" class="tb chkbtn" aria-expanded="false" aria-controls="chkp">&#9889; Check price now</button>
     <div id="chkp" class="chkp" hidden>
       <div class="chkhead"><b>Check prices now</b><span id="chklap" class="lap">&#9679; looking for the spare laptop&hellip;</span></div>
       <div class="chklbl">Platforms <button type="button" class="lnk" id="chkall">All</button> <button type="button" class="lnk" id="chknone">None</button></div>
@@ -443,26 +402,9 @@
       <div id="chkst" class="chkst"></div>
     </div>
   </div>
-  <button id="dl">Download data</button>
-  </div>
-</header>
-<div id="warban" class="warban" hidden role="status">
-  <svg class="wsw" viewBox="0 0 120 84" aria-hidden="true">
-    <g class="l"><g transform="translate(18,62) rotate(28)"><path d="M0 0 L4 -62 L7 -56 L5 0 Z" fill="#eef1f4" stroke="#9aa3ad" stroke-width=".8"/><ellipse cx="2.5" cy="1" rx="8" ry="2.6" fill="#ffd23f"/><rect x="0" y="3" width="5" height="20" rx="1.5" fill="#1d1d1f"/></g></g>
-    <g class="r"><g transform="translate(102,62) rotate(-28) scale(-1,1)"><path d="M0 0 L4 -62 L7 -56 L5 0 Z" fill="#eef1f4" stroke="#9aa3ad" stroke-width=".8"/><ellipse cx="2.5" cy="1" rx="8" ry="2.6" fill="#ffd23f"/><rect x="0" y="3" width="5" height="20" rx="1.5" fill="#1d1d1f"/></g></g>
-    <g class="spark"><path d="M60 16 L63 27 L74 30 L63 33 L60 44 L57 33 L46 30 L57 27 Z" fill="#ffd23f"/><circle cx="60" cy="30" r="3.5" fill="#fff"/></g>
-  </svg>
-  <div class="wtxt"><b>PRICE WAR HAS STARTED</b><span id="wmsg">everyone is watching</span></div>
-  <svg class="wsw" viewBox="0 0 120 84" aria-hidden="true" style="transform:scaleX(-1)">
-    <g class="l"><g transform="translate(18,62) rotate(28)"><path d="M0 0 L4 -62 L7 -56 L5 0 Z" fill="#eef1f4" stroke="#9aa3ad" stroke-width=".8"/><ellipse cx="2.5" cy="1" rx="8" ry="2.6" fill="#ffd23f"/><rect x="0" y="3" width="5" height="20" rx="1.5" fill="#1d1d1f"/></g></g>
-    <g class="r"><g transform="translate(102,62) rotate(-28) scale(-1,1)"><path d="M0 0 L4 -62 L7 -56 L5 0 Z" fill="#eef1f4" stroke="#9aa3ad" stroke-width=".8"/><ellipse cx="2.5" cy="1" rx="8" ry="2.6" fill="#ffd23f"/><rect x="0" y="3" width="5" height="20" rx="1.5" fill="#1d1d1f"/></g></g>
-    <g class="spark"><path d="M60 16 L63 27 L74 30 L63 33 L60 44 L57 33 L46 30 L57 27 Z" fill="#ffd23f"/><circle cx="60" cy="30" r="3.5" fill="#fff"/></g>
-  </svg>
-  <i class="ember" style="left:12%;animation-delay:0s"></i><i class="ember" style="left:28%;animation-delay:.9s"></i>
-  <i class="ember" style="left:47%;animation-delay:1.7s"></i><i class="ember" style="left:66%;animation-delay:.4s"></i>
-  <i class="ember" style="left:83%;animation-delay:1.3s"></i><i class="ember" style="left:93%;animation-delay:2.1s"></i>
-  <button class="wx" id="wx" title="Hide">&times;</button>
+  <button id="dl" class="tb">&#8595; Download</button>
 </div>
+</header>
 <nav class="tabs">
   <button class="tab on" data-v="all">All channels</button>
   <button class="tab" data-v="qc">QC &middot; city wise</button>
@@ -470,42 +412,14 @@
   <button class="tab" data-v="his">&#x1F4C8; Price history</button>
   <button class="tab amz-tab" data-v="amz">&#x1F4E6; Amazon live</button>
 </nav>
-<div class="filters">
-  <span class="when" title="Pick FROM and TO (date + time, last 30 days). The tables show the prices at the TO time; history and culprit cover FROM to TO.">&#128339;
-    <span class="rng"><b>From</b> <input type="date" id="fdate0"> <select id="ftime0"></select></span>
-    <span class="rng"><b>To</b> <input type="date" id="fdate"> <select id="ftime"></select></span>
-    <button class="clear" id="flive" hidden>Back to live</button></span>
-  <span class="seg" title="Which price list the colours compare against">Compare with
-    <button class="sg" data-m="event">Event</button><button class="sg on" data-m="bau">BAU</button></span>
-  <label>SKUs <select id="fpri"><option value="80">80% revenue SKUs</option><option value="50">Top 50 revenue</option><option value="all">All SKUs</option></select></label>
-  <label>Category <select id="fcat"><option value="">All categories</option></select></label>
-  <label>NH SKU <input id="fsku" list="skulist" placeholder="Type or pick an NH SKU"></label>
-  <datalist id="skulist"></datalist>
-  <label class="qconly">App <select id="fapp"><option value="">All apps</option></select></label>
-  <label class="qconly">City <select id="fcity"><option value="">All cities</option></select></label>
-  <label class="qconly2">Sort by <select id="fsort"><option value="">Most mismatches</option><option value="~asc">Fewest mismatches</option><option value="~rev">Total revenue (highest first)</option></select></label>
-  <label class="culonly"><input type="checkbox" id="fwar"> Only price wars</label>
-  <label class="hisonly">Show SKU <select id="fhist"></select></label>
-  <button class="clear" id="fclear">Clear</button>
-  <span id="count"></span>
-</div>
-<div id="blood" class="blood" aria-hidden="true">
-  <div class="blood-title">CULPRITS <small>who cut the price first &middot; who followed</small></div>
-  <span class="drip" style="left:6%;animation-delay:0s"></span><span class="drip" style="left:17%;animation-delay:1.1s;width:7px"></span>
-  <span class="drip" style="left:29%;animation-delay:.4s;width:12px"></span><span class="drip" style="left:43%;animation-delay:1.8s"></span>
-  <span class="drip" style="left:58%;animation-delay:.8s;width:6px"></span><span class="drip" style="left:71%;animation-delay:2.3s;width:11px"></span>
-  <span class="drip" style="left:84%;animation-delay:1.4s"></span><span class="drip" style="left:94%;animation-delay:.2s;width:7px"></span>
+<div class="subbar"><span id="meta"></span><span id="count"></span>
+  <div class="legend">
+    <span title="Darker = bigger gap from the Event/BAU price: up to 5%, 5-10%, 10-20%, over 20%">Below <span class="scale"><i class="low1"></i><i class="low2"></i><i class="low3"></i><i class="low4"></i></span></span>
+    <span title="Darker = bigger gap from the Event/BAU price: up to 5%, 5-10%, 10-20%, over 20%">Above <span class="scale"><i class="high1"></i><i class="high2"></i><i class="high3"></i><i class="high4"></i></span></span>
+    <span style="color:var(--oos-tx)">OOS = out of stock</span>
+  </div>
 </div>
 <div id="culprits"></div>
-<div id="chron" class="chron" aria-hidden="true">
-  <span class="rod"></span>
-  <div class="paper"><div class="ctitle">
-    <svg class="hourglass" viewBox="0 0 24 32"><path d="M3 1h18M3 31h18M5 1c0 9 7 10 7 15S5 22 5 31M19 1c0 9-7 10-7 15s7 6 7 15" fill="none" stroke="#5b3a16" stroke-width="2" stroke-linecap="round"/>
-      <path class="sand-top" d="M7.5 6h9c-.8 4-4.5 6-4.5 9-0-3-3.7-5-4.5-9z" fill="#c8962e"/><path class="sand-bot" d="M7 29c1-4 4-5 5-6 1 1 4 2 5 6z" fill="#c8962e"/>
-      <line class="sand-fall" x1="12" y1="16" x2="12" y2="28" stroke="#c8962e" stroke-width="1.2"/></svg>
-    <span>THE PRICE CHRONICLES</span><small>every price change &middot; last 30 days</small></div></div>
-  <span class="rod"></span>
-</div>
 <div id="history"></div>
 <div id="amz"></div>
 <div class="pastnote" id="pastnote"></div>
@@ -631,8 +545,6 @@ function setupFilters() {
     document.body.classList.toggle("culview", VIEW === "cul");
     document.body.classList.toggle("hisview", VIEW === "his");
     document.body.classList.toggle("amzview", VIEW === "amz");
-    document.body.classList.remove("unroll");
-    if (VIEW === "his") { void document.body.offsetWidth; document.body.classList.add("unroll"); }
     render();
   });
 }
@@ -915,6 +827,7 @@ function renderAvgDisc(list) {
 }
 
 function render() {
+  try { paintBar(); } catch (e) {}
   if (VIEW === "amz") { renderAmz(); return; }
   const t = $("t");
   if (!DATA || !DATA.rows.length) { t.innerHTML = "<tr><td>No prices yet - run the tracker first.</td></tr>"; return; }
@@ -1163,6 +1076,36 @@ function setupTime() {
   sync();
 }
 if (DATA && TIMES.length) applyTime(TI);
+// ---- toolbar: one sheet open at a time; click outside / Esc closes
+document.querySelectorAll(".tb[data-sheet]").forEach(b => b.onclick = e => {
+  e.stopPropagation();
+  const sh = $(b.dataset.sheet), open = sh.hidden;
+  document.querySelectorAll(".sheet").forEach(x => x.hidden = true);
+  document.querySelectorAll(".tb[data-sheet]").forEach(x => x.classList.remove("open"));
+  if ($("chkp")) $("chkp").hidden = true;
+  sh.hidden = !open; b.classList.toggle("open", open);
+  if (open && b.dataset.sheet === "ssort") paintSort();
+});
+document.querySelectorAll(".sheet").forEach(x => x.onclick = e => e.stopPropagation());
+const closeSheets = () => { document.querySelectorAll(".sheet").forEach(x => x.hidden = true);
+                            document.querySelectorAll(".tb[data-sheet]").forEach(x => x.classList.remove("open")); };
+document.addEventListener("click", closeSheets);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheets(); });
+function paintSort() {
+  const sel = $("fsort");
+  $("sortlist").innerHTML = [...sel.options].map(o => '<div class="opt' + (o.value === sel.value ? " on" : "") + '" data-v="' + esc(o.value) + '">' + esc(o.text.replace(" \u2013 sales & mismatch", "")) +
+    (o.value && !o.value.startsWith("~") ? " <small>sales &amp; mismatches</small>" : "") + "</div>").join("");
+  $("sortlist").querySelectorAll(".opt").forEach(d => d.onclick = () => { sel.value = d.dataset.v; sel.dispatchEvent(new Event("change")); closeSheets(); });
+}
+function paintBar() {
+  const live = !TIMES.length || (FI === 0 && TI === TIMES.length - 1);
+  if ($("bdatet")) { $("bdatet").textContent = live ? "Live" : when(TIMES[FI]) + " \u2013 " + when(TIMES[TI]); $("bdate").classList.toggle("on", !live); }
+  const n = ($("fpri").value !== "80") + !!$("fcat").value + !!$("fsku").value.trim() +
+            (VIEW === "qc" ? !!$("fapp").value + !!$("fcity").value : 0) + (VIEW === "cul" ? $("fwar").checked : 0);
+  $("fbadge").hidden = !n; $("fbadge").textContent = n; $("bfilt").classList.toggle("on", !!n);
+  const so = $("fsort").selectedOptions[0];
+  $("bsort").textContent = so && so.value ? "Sort \u00B7 " + so.text.replace(" \u2013 sales & mismatch", "") : "Sort";
+}
 setupTime();
 setupFilters();
 render();
@@ -1171,51 +1114,17 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
   const k = $("katanas"); k.pauseAnimations(); k.setCurrentTime(1.2);
 }
 
-// ---------------- Live viewers. Every open dashboard sends a small "I am watching" ping (a random id,
-// nothing else) through a free public message server. When MORE THAN 3 people have it open at the
-// same time, the "PRICE WAR HAS STARTED" banner plays for everyone.
+// ---------------- Message server connection, used only by "Check price now" (loaded after the page shows)
 (function () {
-  const WAR_AT = 4;                                   // more than 3 people
-  const TOPIC = "nathabit/pricewar-7f3k2q/watching";
   const BROKER = new URLSearchParams(location.search).get("broker") || "wss://broker.hivemq.com:8884/mqtt";
-  const LIB = "https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js";
-  const me = Math.random().toString(36).slice(2, 10), seen = {}, ttl = 40000;
-  // the name is kept in this browser for good: local storage + a 10-year cookie (if one is cleared, the other still has it)
-  let hidden = false, last = 0;
-  function show() {
-    const now = Date.now();
-    Object.keys(seen).forEach(k => { if (now - seen[k] > ttl) delete seen[k]; });
-    seen[me] = now;
-    const n = Object.keys(seen).length, w = $("watch");
-    w.hidden = false; $("wn").textContent = n; w.classList.toggle("hot", n >= WAR_AT);
-    const war = n >= WAR_AT;
-    if (war && n > last) hidden = false;               // someone new joined -> show again
-    $("wmsg").textContent = n + " people are watching the prices right now";
-    $("warban").hidden = !war || hidden;
-    last = n;
-  }
-  $("wx").onclick = () => { hidden = true; show(); };
-  function start() {
-    let c;
-    try {
-      c = mqtt.connect(BROKER, {clientId: "pw_" + me, clean: true, reconnectPeriod: 5000, connectTimeout: 10000,
-                                will: {topic: TOPIC, payload: JSON.stringify({id: me, bye: 1}), qos: 0, retain: false}});
-    } catch (e) { return; }
-    const ping = () => c.connected && c.publish(TOPIC, JSON.stringify({id: me}));
-    c.on("connect", () => { c.subscribe(TOPIC, () => ping()); });
-    window.PWC = c; document.dispatchEvent(new Event("pwc"));
-    c.on("message", (t, m) => {
-      if (t !== TOPIC) return;
-      try { const d = JSON.parse(m.toString()); if (!d.id || d.id === me) return;
-            if (d.bye) delete seen[d.id]; else { const isNew = !seen[d.id]; seen[d.id] = Date.now(); if (isNew) ping(); }
-            show(); } catch (e) {}
-    });
-    setInterval(() => { ping(); show(); }, 15000);
-    addEventListener("pagehide", () => { try { c.publish(TOPIC, JSON.stringify({id: me, bye: 1})); c.end(true); } catch (e) {} });
-    show();
-  }
-  const sc = document.createElement("script"); sc.src = LIB; sc.onload = start; sc.onerror = () => {};
-  document.head.appendChild(sc);
+  const go = () => {
+    const sc = document.createElement("script"); sc.src = "https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js";
+    sc.onload = () => { try {
+      window.PWC = mqtt.connect(BROKER, {clientId: "pw_" + Math.random().toString(36).slice(2, 10), clean: true, reconnectPeriod: 5000, connectTimeout: 10000});
+      document.dispatchEvent(new Event("pwc")); } catch (e) {} };
+    document.head.appendChild(sc);
+  };
+  setTimeout(go, 1200);
 })();
 
 // ---------------- Auto refresh: on the live (GitHub) link, check every 2 minutes for a newer run
@@ -1232,15 +1141,17 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
     }
   } catch (e) {}
   if (!/^https?:/.test(location.protocol) || !DATA) return;
-  setInterval(() => {
-    fetch(location.pathname + "?v=" + Date.now(), {cache: "no-store"}).then(r => r.ok ? r.text() : "").then(t => {
-      const m = t.match(/"updated":\s*"([^"]*)"/);
-      if (m && m[1] && m[1] !== LIVE && TI === TIMES.length - 1 && FI === 0) {
-        try { sessionStorage.setItem("pw_keep", JSON.stringify({v: VIEW, m: MODE, y: scrollY, h: $("fhist").value, k: $("fsku").value})); } catch (e) {}
-        location.reload();
-      }
-    }).catch(() => {});
-  }, 120000);
+  let base = null;                                       // only the page's version stamp is fetched, not the page
+  const stamp = () => fetch(location.pathname + "?v=" + Date.now(), {method: "HEAD", cache: "no-store"})
+    .then(r => r.ok ? (r.headers.get("etag") || r.headers.get("last-modified") || "") : "").catch(() => "");
+  stamp().then(v => base = v);
+  setInterval(() => stamp().then(v => {
+    if (!v || base === null) return;
+    if (v !== base && TI === TIMES.length - 1 && FI === 0) {
+      try { sessionStorage.setItem("pw_keep", JSON.stringify({v: VIEW, m: MODE, y: scrollY, h: $("fhist").value, k: $("fsku").value})); } catch (e) {}
+      location.reload();
+    }
+  }), 120000);
 })();
 
 // ---------------- "Check price now": asks the spare laptop to check the chosen platforms right now.
