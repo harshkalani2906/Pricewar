@@ -398,7 +398,8 @@
   .namecard b { font-size: 18px; } .namecard p { color: var(--muted); font-size: 13px; margin: 6px 0 12px; }
   .namecard input { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--bg); color: var(--text); }
   .namebtns { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
-  .namehint { font-size: 11px !important; margin: 8px 0 0 !important; }
+  .namecard input { margin-top: 12px; }
+  .nameerr { color: #b3001b !important; font-size: 12px !important; min-height: 16px; margin: 6px 0 0 !important; }
   .namebtns button:disabled { opacity: .4; cursor: not-allowed; }
   .namebtns button:first-child { background: var(--btn); color: var(--btn-tx); border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 700; cursor: pointer; }
   @media (max-width: 700px) { .whowrap { position: static; } .whop { position: fixed; left: 8px; right: 8px; top: 10px; width: auto; max-height: calc(100vh - 20px); overflow: auto; } }
@@ -454,7 +455,7 @@
   </div>
   <span class="whowrap"><button id="watch" class="watch" hidden title="Who is watching - click"><i class="live"></i><b id="wn">1</b> watching</button>
     <div id="whop" class="whop" hidden>
-      <div class="whoh"><b>Watching now</b><button type="button" class="lnk" id="whoname">change my name</button></div>
+      <div class="whoh"><b>Watching now</b><button type="button" class="lnk" id="whoname">change my email</button></div>
       <div id="whonow" class="whonow"></div>
       <div class="whoh"><b>Who opened it</b><span id="whoat"></span></div>
       <table class="whot"><thead><tr><th class="lft">Name</th><th>Today</th><th>Visits</th><th>Minutes</th><th>Last seen</th></tr></thead><tbody id="whopast"></tbody></table>
@@ -493,9 +494,10 @@
   <button class="wx" id="wx" title="Hide">&times;</button>
 </div>
 <div id="namebox" class="namebox" hidden><div class="namecard">
-  <b>Welcome to Price War</b><p>What's your name? It is shown in "watching", so the team knows who is looking.</p>
-  <input id="namein" maxlength="40" placeholder="Your name" autocomplete="name">
-  <div class="namebtns"><button id="namego" disabled>Continue</button></div><p class="namehint">Asked only once on this computer / phone.</p>
+  <b>Price War</b>
+  <input id="namein" type="email" maxlength="60" placeholder="name@nathabit.in" autocomplete="email">
+  <p class="nameerr" id="nameerr"></p>
+  <div class="namebtns"><button id="namego" disabled>Continue</button></div>
 </div></div>
 <nav class="tabs">
   <button class="tab on" data-v="all">All channels</button>
@@ -1225,18 +1227,24 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
     try { localStorage.setItem(k, v); } catch (e) {}
     try { document.cookie = k + "=" + encodeURIComponent(v) + "; max-age=315360000; path=/; SameSite=Lax"; } catch (e) {}
   };
-  let myName = store("pw_name") || "";
+  // viewer = their Nat Habit email (must end with @nathabit.in); shown as a name: harsh.kalani@ -> Harsh Kalani
+  const EMAIL = /^[a-z0-9._%+-]+@nathabit\.in$/i;
+  const nice = e => { e = String(e || ""); if (!e.includes("@")) return e || "Guest";
+    return e.split("@")[0].split(/[._-]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1).toLowerCase()).join(" "); };
+  let myName = store("pw_email") || "";
+  if (!EMAIL.test(myName)) myName = "";
   const dev = MOBILE() ? "m" : "c";
   const T_VIEW = "nathabit/pricewar-7f3k2q/viewers";
   let past = null;
   function askName(force) {
     if (myName && !force) return;
-    $("namein").value = myName; $("namego").disabled = !(myName.length >= 2); $("namebox").hidden = false; setTimeout(() => $("namein").focus(), 50);
+    $("namein").value = myName; $("namego").disabled = !EMAIL.test(myName); $("nameerr").textContent = ""; $("namebox").hidden = false; setTimeout(() => $("namein").focus(), 50);
   }
-  const setName = n => { myName = (n || "").trim().slice(0, 40); store("pw_name", myName); $("namebox").hidden = true; names[me] = myName;
+  const setName = n => { myName = (n || "").trim().toLowerCase().slice(0, 60); store("pw_email", myName); $("namebox").hidden = true; names[me] = myName;
                          if (window.PWC && window.PWC.connected) window.PWC.publish(TOPIC, JSON.stringify({id: me, n: myName, d: dev})); paintWho(); };
-  const okName = () => $("namein").value.trim().length >= 2;
-  $("namein").oninput = () => { $("namego").disabled = !okName(); };
+  const okName = () => EMAIL.test($("namein").value.trim());
+  $("namein").oninput = () => { const v = $("namein").value.trim(); $("namego").disabled = !okName();
+    $("nameerr").textContent = v.includes("@") && !okName() ? "Use your @nathabit.in email" : ""; };
   $("namego").onclick = () => { if (okName()) setName($("namein").value); };
   $("namein").onkeydown = e => { if (e.key === "Enter" && okName()) setName($("namein").value); };
   $("whoname").onclick = () => askName(true);
@@ -1244,11 +1252,12 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
   $("whop").onclick = e => e.stopPropagation();
   document.addEventListener("click", () => { $("whop").hidden = true; });
   function paintWho() {
-    names[me] = myName || "You";
-    $("whonow").innerHTML = Object.keys(seen).map(k => '<span class="' + (k === me ? "me" : "") + '">' + esc(names[k] || "Guest") + (k === me ? " (you)" : "") + "</span>").join("");
+    names[me] = myName;
+    $("whonow").innerHTML = Object.keys(seen).map(k => '<span class="' + (k === me ? "me" : "") + '" title="' + esc(names[k] || "") + '">' +
+      esc(nice(names[k])) + "</span>").join("");
     const P = (past && past.people) || [];
     $("whoat").textContent = past ? "updated " + past.at : "waiting for the spare laptop\u2026";
-    $("whopast").innerHTML = P.length ? P.map(x => '<tr><td class="lft">' + esc(x.n) + "</td><td>" + (x.today || "\u2013") + "</td><td>" + x.v + "</td><td>" + x.m +
+    $("whopast").innerHTML = P.length ? P.map(x => '<tr><td class="lft">' + esc(nice(x.n)) + "</td><td>" + (x.today || "\u2013") + "</td><td>" + x.v + "</td><td>" + x.m +
                                                    "</td><td>" + esc(when(x.last)) + "</td></tr>").join("") : '<tr><td colspan="5" class="lft">No visits logged yet.</td></tr>';
   }
   askName(false);

@@ -119,7 +119,9 @@ class Listener:
         vid = str(d.get("id") or "")
         if not re.fullmatch(r"[a-z0-9]{4,16}", vid):
             return
-        name = re.sub(r"[^\w .@&()-]", "", str(d.get("n") or ""))[:40].strip()
+        name = re.sub(r"[^\w .@&()+-]", "", str(d.get("n") or ""))[:60].strip().lower()
+        if name and not re.fullmatch(r"[a-z0-9._%+-]+@nathabit\.in", name):
+            name = ""                                         # only Nat Habit emails are logged by name
         dev = "Mobile" if d.get("d") == "m" else "Computer"
         now = time.time()
         with self.lock:
@@ -178,6 +180,8 @@ class Listener:
             out = sorted(per.values(), key=lambda x: x["last"], reverse=True)[:60]
             for p in out:
                 p["m"] = round(p["m"])
+                if "@" in p["n"]:                             # the page shows names, not email ids
+                    p["n"] = " ".join(w.capitalize() for w in re.split(r"[._-]+", p["n"].split("@")[0]) if w)
             self.c.publish(T_VIEWERS, json.dumps({"at": dt.datetime.now().strftime("%Y-%m-%d %H:%M"), "people": out}), retain=True)
         except Exception as e:
             log(f"viewer summary not sent: {e}")
