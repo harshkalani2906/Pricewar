@@ -346,7 +346,8 @@ def parse_offers(html):
         mm = re.search(r"[\d,]+(?:\.\d+)?", me.get_text() if me else "")
         mrp = float(mm.group(0).replace(",", "")) if mm else None
         if seller and price:
-            out.append({"seller": seller, "price": price, "mrp": mrp if mrp and mrp >= price else None,
+            # Amazon's struck price can be the price per 100 g/ml - only keep a sane MRP
+            out.append({"seller": seller, "price": price, "mrp": mrp if mrp and price < mrp <= 3 * price else None,
                         "pinned": blk.get("id") == "aod-pinned-offer"})
     return title, out
 
@@ -379,7 +380,7 @@ async ([asins, par]) => {
           const me = b.querySelector('.a-price.a-text-price .a-offscreen');
           const mm = me ? me.textContent.match(/[\d,]+(?:\.\d+)?/) : null;
           const mrp = mm ? parseFloat(mm[0].replace(/,/g, '')) : null;
-          if (s && p) { offers.push({seller: s, price: p, mrp: mrp && mrp >= p ? mrp : null, pinned: b.id === 'aod-pinned-offer'}); n++; }
+          if (s && p) { offers.push({seller: s, price: p, mrp: mrp && mrp > p && mrp <= 3 * p ? mrp : null, pinned: b.id === 'aod-pinned-offer'}); n++; }
         });
         if (n < 10) break;
       } catch (e) { break; }

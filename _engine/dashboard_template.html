@@ -1061,11 +1061,24 @@ const SER = {}, SKUMRP = {}, STALE = 3 * 86400e3;
   const x = {sku: a[0], ch: DATA.chAll[a[1]], pin: a[2], city: a[3], url: a[4], last: a[5], pts: a[6]};
   (SER[x.sku] = SER[x.sku] || []).push(x);
 });
-Object.keys(SER).forEach(k => {                      // usual MRP of the SKU (for channels that show none)
-  const c = {}; SER[k].forEach(x => x.pts.forEach(p => { if (p[2]) c[p[2]] = (c[p[2]] || 0) + 1; }));
+// The SKU's MRP = the MRP most channels show. Amazon's MRP is NOT trusted (Amazon often shows the
+// price per 100 g / ml or the selling price in that place), so Amazon / Amazon Now are used only when no
+// other channel has the SKU, and only with a sane value (between the price and 3 x the price).
+Object.keys(SER).forEach(k => {
+  // one vote per CHANNEL (its most common MRP), so an app checked in 4 cities does not outvote the rest
+  const c = {}, vote = ok => {
+    const per = {};
+    SER[k].forEach(x => x.pts.forEach(p => { if (ok(x, p)) { const m = per[x.ch] = per[x.ch] || {}; m[p[2]] = (m[p[2]] || 0) + 1; } }));
+    Object.values(per).forEach(m => { const top = Object.keys(m).reduce((a, b) => m[b] > m[a] ? b : a); c[top] = (c[top] || 0) + 1; });
+  };
+  vote((x, p) => !/^Amazon/.test(x.ch) && p[2] && p[1] && p[2] >= p[1]);
+  if (!Object.keys(c).length) vote((x, p) => p[2] && p[1] && p[2] > p[1] && p[2] <= 3 * p[1]);
   let b = null; Object.keys(c).forEach(m => { if (b == null || c[m] > c[b]) b = m; });
   SKUMRP[k] = b == null ? null : +b;
 });
+// MRP for one reading: the channel's own MRP (its pack can differ, e.g. QC 2 x 150 ml) when it makes sense
+// (price <= MRP <= 3 x price); Amazon's own MRP is not trusted -> the SKU's MRP from the other channels.
+const mrpOf = (sku, own, price, ch) => (!/^Amazon/.test(ch || "") && own && price && own >= price && own <= 3 * price) ? own : (SKUMRP[sku] || null);
 function stAt(x, ti) {                              // one listing at time index ti
   const p = x.pts; let lo = 0, hi = p.length - 1, k = -1;
   while (lo <= hi) { const m = (lo + hi) >> 1; if (p[m][0] <= ti) { k = m; lo = m + 1; } else hi = m - 1; }
@@ -1092,7 +1105,7 @@ function histOf(sku, ti, fi) {
       const lo = use.reduce((a, b) => b.p < a.p ? b : a), hi = use.reduce((a, b) => b.p > a.p ? b : a);
       const last = pts[pts.length - 1];
       if (!last || Math.round(last[1]) !== Math.round(lo.p) || Math.round(last[4]) !== Math.round(hi.p))
-        pts.push([TIMES[t], lo.p, place(lo.x), lo.mrp || SKUMRP[sku], hi.p, place(hi.x), !live.length]);
+        pts.push([TIMES[t], lo.p, place(lo.x), mrpOf(sku, lo.mrp, lo.p, ch), hi.p, place(hi.x), !live.length]);
     });
     if (pts.length) out[ch] = pts;
   });
@@ -1109,7 +1122,7 @@ function applyTime(ti) {
       const best = use.reduce((a, b) => b.p < a.p ? b : a);
       const tip = lst.map(y => (y.x.pin === "All India" ? "All India" : (y.x.city + " " + y.x.pin).trim()) + ": Rs " + Math.round(y.p) +
                   "  (" + TIMES[y.seen].slice(-5) + ")" + (y.oos ? " (out of stock)" : "")).join("\n");
-      r.cells[ch] = [Math.min(...use.map(y => y.p)), Math.max(...use.map(y => y.p)), !live.length, tip, best.x.url, best.mrp || SKUMRP[r.sku]];
+      r.cells[ch] = [Math.min(...use.map(y => y.p)), Math.max(...use.map(y => y.p)), !live.length, tip, best.x.url, mrpOf(r.sku, best.mrp, best.p, ch)];
       lst.forEach(y => {
         if (y.x.pin === "All India") return;
         const q = (r.qc[ch] = r.qc[ch] || {}), cur = q[y.x.pin];
