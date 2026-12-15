@@ -795,12 +795,11 @@ function renderHistory(rows) {
                                                              hi: p[4], hiCity: p[5], oos: p[6]})));
   log.sort((a, b) => b.t.localeCompare(a.t) || a.ch.localeCompare(b.ch));
   h += '<div class="lbl">Every price change (newest first)</div><table class="ctab hlog"><thead><tr><th class="lft">When</th><th class="lft">Channel</th>' +
-       '<th>Price</th><th>Discount</th><th>Lowest discount</th><th>Highest discount</th><th class="lft">Change from previous</th></tr></thead><tbody>';
+       '<th>Price</th><th>Discount</th><th class="lft">Change from previous</th></tr></thead><tbody>';
   log.forEach(x => {
     const pd = (pr, m) => rs(pr) + (m ? " <small>(" + pc0(dsc(pr, m)) + ")</small>" : "");
     h += '<tr><td class="lft">' + when(x.t) + '</td><td class="lft">' + logoImg(x.ch) + " " + esc(x.ch) + '</td><td class="' + grade(x.to, x.to, false, al) + '">' + rs(x.to) +
-         "</td><td><b>" + pc0(dsc(x.to, x.mrp)) + "</b></td><td>" + pc0(dsc(x.hi != null ? x.hi : x.to, x.mrp)) + "</td><td>" + pc0(dsc(x.to, x.mrp)) +
-         '</td><td class="lft">' + chgTxt(x.to, x.mrp, x.from, x.pmrp) + "</td></tr>";
+         "</td><td><b>" + pc0(dsc(x.to, x.mrp)) + '</b></td><td class="lft">' + chgTxt(x.to, x.mrp, x.from, x.pmrp) + "</td></tr>";
   });
   $("history").innerHTML = h + "</tbody></table>";
   // hover / click a point -> a clean card: when, price, lowest + highest city, change, discount, vs BAU/Event
@@ -811,7 +810,6 @@ function renderHistory(rows) {
     const pd = (pr, m) => rs(pr) + (m ? " <small>" + pc0(dsc(pr, m)) + " off</small>" : "");
     tip.innerHTML = '<div class="th">' + logoImg(ch) + "<b>" + esc(ch) + "</b><span>" + when(p[0]) + "</span></div>" +
       row("Price", rs(p[1])) + row("Discount", p[3] ? pc0(dsc(p[1], p[3])) : "\u2013") +
-      row("Lowest discount", p[3] ? pc0(dsc(p[4], p[3])) : "\u2013") + row("Highest discount", p[3] ? pc0(dsc(p[1], p[3])) : "\u2013") +
       row("Change from previous", prev ? chgTxt(p[1], p[3], prev[1], prev[3]) : "First in this period");
     tip.style.display = "block";
     const b = el.getBoundingClientRect(), w = tip.offsetWidth, hg = tip.offsetHeight;
@@ -877,15 +875,15 @@ function renderAvgDisc(list) {
          '<path d="' + d + '" class="avg"/>' + moves.map(p => '<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Yc(p[1]).toFixed(1) + '" r="2.5" class="avgmv"/>').join("") +
          '<circle cx="' + X(last[0]).toFixed(1) + '" cy="' + Yc(last[1]).toFixed(1) + '" r="4" class="avgdot"/>' +
          '<line class="avgx" x1="0" x2="0" y1="0" y2="' + H + '" style="display:none"/><circle class="avgmk" r="5" style="display:none"/></svg>' +
-         '<div class="hnow"><b>' + pc0(last[1]) + '</b><span class="dsc">discount</span></div></div>';
+         '<div class="hnow"><b>' + pc0(last[1]) + '</b><span class="dsc">avg discount</span></div></div>';
   });
   h += '</div><div class="haxis"><span>' + when(TIMES[first]) + "</span><span>" + when(TIMES[TI]) + "</span></div>";
   const pts = v => v == null ? "–" : Math.round(v * 100) === 0 ? "No change" : (v > 0 ? "Up " : "Down ") + Math.abs(Math.round(v * 100)) + " points";
-  h += '<div class="lbl">Discount by channel \u00B7 ' + when(TIMES[TI]) + '</div><table class="ctab dtable"><thead><tr><th class="lft">Channel</th>' +
-       '<th>Discount</th><th>Lowest discount</th><th>Highest discount</th><th class="lft">Change from previous run</th></tr></thead><tbody>';
+  h += '<div class="lbl">Avg discount by channel \u00B7 ' + when(TIMES[TI]) + '</div><table class="ctab dtable"><thead><tr><th class="lft">Channel</th>' +
+       '<th>Avg discount</th><th class="lft">Change from previous run</th></tr></thead><tbody>';
   tab.sort((a, b) => b.now - a.now).forEach(x => {
     const c = x.pv == null ? "\u2013" : Math.round((x.now - x.pv) * 1000) === 0 ? "No change" : "Discount " + (x.now > x.pv ? "up " : "down ") + Math.abs(Math.round((x.now - x.pv) * 1000) / 10) + "%";
-    h += '<tr><td class="lft">' + logoImg(x.ch) + " " + esc(x.ch) + "</td><td><b>" + pc0(x.now) + "</b></td><td>" + pc0(x.lo) + "</td><td>" + pc0(x.hi) + '</td><td class="lft">' + c + "</td></tr>";
+    h += '<tr><td class="lft">' + logoImg(x.ch) + " " + esc(x.ch) + "</td><td><b>" + pc0(x.now) + '</b></td><td class="lft">' + c + "</td></tr>";
   });
   $("history").innerHTML = h + "</tbody></table>";
   // hover / tap anywhere on a line -> the run under the pointer: time, average discount, SKUs, change
@@ -900,7 +898,7 @@ function renderAvgDisc(list) {
       mk.setAttribute("cx", cx); mk.setAttribute("cy", cy); mk.style.display = ""; xl.setAttribute("x1", cx); xl.setAttribute("x2", cx); xl.style.display = "";
       const row = (a, v) => '<div class="tr"><span>' + a + "</span><b>" + v + "</b></div>";
       tip.innerHTML = '<div class="th">' + logoImg(svg.dataset.ch) + "<b>" + esc(svg.dataset.ch) + "</b><span>" + when(TIMES[p[0]]) + "</span></div>" +
-        row("Discount", pc0(p[1])) + row("Lowest discount", pc0(p[3])) + row("Highest discount", pc0(p[4])) +
+        row("Avg discount", pc0(p[1])) +
         row("Change from previous", !prev ? "First in this period" : Math.round((p[1] - prev[1]) * 1000) === 0 ? "No change" :
             "Discount " + (p[1] > prev[1] ? "up " : "down ") + Math.abs(Math.round((p[1] - prev[1]) * 1000) / 10) + "%");
       tip.style.display = "block";
