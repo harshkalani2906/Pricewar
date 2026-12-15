@@ -328,6 +328,24 @@
     .sheet select, .sheet input:not([type=checkbox]) { width: 60%; }
     nav.tabs { padding: 8px 12px 4px; } .subbar { padding: 4px 12px 8px; } .subbar .legend { margin-left: 0; }
   }
+  /* ===== price history: one clean chart ===== */
+  .gcard { background: var(--bg); border: 1px solid var(--line); border-radius: 18px; padding: 18px 18px 8px; margin-top: 6px; }
+  .gtitle { display: flex; align-items: baseline; gap: 10px; } .gtitle b { font-size: 17px; } .gtitle span { color: var(--muted); font-size: 13px; }
+  .glegend { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 6px; }
+  .lg { display: inline-flex; align-items: center; gap: 7px; border: 0; background: var(--pill); color: var(--pill-tx); border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .lg i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; } .lg.off { opacity: .35; }
+  .gsvg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
+  .gsvg .gl { stroke: var(--line); stroke-width: 1; } .gsvg .yl { fill: var(--muted); font-size: 11px; text-anchor: end; }
+  .gsvg .xl { fill: var(--muted); font-size: 11px; }
+  body.hisview .subbar { display: none; }
+  .gsvg .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .gsvg .dt, .gsvg .mkc { stroke: var(--bg); stroke-width: 2; }
+  .gsvg .refl { stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 4; } .gsvg .refx { fill: var(--muted); font-size: 11px; font-weight: 600; }
+  .gsvg .gx { stroke: var(--muted); stroke-width: 1; }
+  .htip { border-radius: 14px !important; box-shadow: 0 14px 40px rgba(0,0,0,.18) !important; padding: 10px 12px !important; }
+  .htip .tr span i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: 0; }
+  .htip .tr.dim { opacity: .55; } .htip em { font-style: normal; font-size: 11px; margin-left: 4px; } .htip em.dn { color: #c0392b; } .htip em.up { color: #0a8a2a; }
+  @media (max-width: 700px) { .gcard { padding: 12px 10px 4px; border-radius: 14px; } #history { overflow-x: visible; } }
 </style>
 </head>
 <body>
@@ -670,158 +688,121 @@ function renderHistory(rows) {
   if (!list.length) { $("count").textContent = ""; $("history").innerHTML = '<div class="empty">No price history yet.</div>'; return; }
   if (!pick) { sel.value = ""; return renderAvgDisc(list); }
   sel.value = pick.sku;
-  $("count").textContent = list.length + " SKUs with history · up to " + when(DATA.updated);
-  const r = pick, al = AL(r), lab = MODE === "bau" ? "BAU" : "Event";
-  const chans = DATA.channels.filter(c => (r.hist[c] || []).length);
-  const all = chans.flatMap(c => r.hist[c]);
-  const t0 = Math.min(...all.map(p => tms(p[0]))), t1 = Math.max(tms(DATA.updated), ...all.map(p => tms(p[0])));
-  const span = Math.max(t1 - t0, 3600e3);
-  const ps = all.map(p => p[1]).concat(al != null ? [al] : []);
-  let lo = Math.min(...ps), hi = Math.max(...ps); const pad = Math.max((hi - lo) * 0.15, hi * 0.03); lo -= pad; hi += pad;
-  const box = $("history").clientWidth || 900, W = Math.max(160, box - (MOBILE() ? 190 : 300)), H = 64, X = t => 6 + (tms(t) - t0) / span * (W - 12), Y = p => 6 + (hi - p) / (hi - lo) * (H - 12);
-  let h = '<div class="hhead"><span class="sku">' + esc(r.sku) + rkb(r) + "</span> <span class=\"sub\">" + esc(r.cat || "") +
-          (r.cat ? " · " : "") + esc(r.name || "") + (SKUMRP[r.sku] ? " · MRP " + rs(SKUMRP[r.sku]) : "") + "</span><span class=\"hal\">" + lab + " " + (al == null ? "–" : rs(al)) +
-          '<i class="dash"></i></span></div><div class="hgrid">';
-  chans.forEach(ch => {
-    const pts = r.hist[ch];
-    let d = "";
-    pts.forEach((p, i) => { const x = X(p[0]), y = Y(p[1]); d += (i ? "H" + x.toFixed(1) + "V" + y.toFixed(1) : "M" + x.toFixed(1) + " " + y.toFixed(1)); });
-    d += "H" + (W - 6);
-    const dots = pts.map((p, i) => {
-      const st = stateOf(p[1], p[1], false, al), cx = X(p[0]).toFixed(1), cy = Y(p[1]).toFixed(1);
-      return '<circle cx="' + cx + '" cy="' + cy + '" r="4" class="pt ' + st + '"/>' +
-             '<circle cx="' + cx + '" cy="' + cy + '" r="11" class="hit" data-ch="' + esc(ch) + '" data-i="' + i + '"/>';
-    }).join("");
-    const cur = pts[pts.length - 1], st = stateOf(cur[1], cur[1], false, al);
-    h += '<div class="hrow"><div class="hch">' + logoImg(ch) + "<span>" + esc(ch) + "</span></div>" +
-         '<svg viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" class="spark" role="img" aria-label="' + esc(ch) + ' price over time">' +
-         (al != null ? '<line x1="0" x2="' + W + '" y1="' + Y(al).toFixed(1) + '" y2="' + Y(al).toFixed(1) + '" class="alline"/>' : "") +
-         '<path d="' + d + '" class="step"/>' + dots + "</svg>" +
-         '<div class="hnow"><b class="' + (st === "low" || st === "high" ? st + "t" : "") + '">' + rs(cur[1]) + "</b>" +
-         '<span class="dsc">' + (cur[3] ? pc0(dsc(cur[1], cur[3])) + " off" : "") + "</span></div></div>";
-  });
-  h += '</div><div class="haxis"><span>' + when(all.reduce((a, p) => p[0] < a ? p[0] : a, all[0][0])) + "</span><span>" + when(DATA.updated) + "</span></div>";
-  const log = [];
-  chans.forEach(ch => r.hist[ch].forEach((p, i) => log.push({ch, t: p[0], city: p[2], from: i ? r.hist[ch][i - 1][1] : null, to: p[1], mrp: p[3],
-                                                             pmrp: i ? r.hist[ch][i - 1][3] : null,
-                                                             hi: p[4], hiCity: p[5], oos: p[6]})));
-  log.sort((a, b) => b.t.localeCompare(a.t) || a.ch.localeCompare(b.ch));
-  h += '<div class="lbl">Every price change (newest first)</div><table class="ctab hlog"><thead><tr><th class="lft">When</th><th class="lft">Channel</th>' +
-       '<th>Price</th><th>Discount</th><th class="lft">Change from previous</th></tr></thead><tbody>';
-  log.forEach(x => {
-    const pd = (pr, m) => rs(pr) + (m ? " <small>(" + pc0(dsc(pr, m)) + ")</small>" : "");
-    h += '<tr><td class="lft">' + when(x.t) + '</td><td class="lft">' + logoImg(x.ch) + " " + esc(x.ch) + '</td><td class="' + grade(x.to, x.to, false, al) + '">' + rs(x.to) +
-         "</td><td><b>" + pc0(dsc(x.to, x.mrp)) + '</b></td><td class="lft">' + chgTxt(x.to, x.mrp, x.from, x.pmrp) + "</td></tr>";
-  });
-  $("history").innerHTML = h + "</tbody></table>";
-  // hover / click a point -> a clean card: when, price, lowest + highest city, change, discount, vs BAU/Event
-  const tip = $("htip") || document.body.appendChild(Object.assign(document.createElement("div"), {id: "htip", className: "htip"}));
-  const show = el => {
-    const ch = el.dataset.ch, i = +el.dataset.i, pts = r.hist[ch], p = pts[i], prev = i ? pts[i - 1] : null;
-    const row = (k, v) => '<div class="tr"><span>' + k + "</span><b>" + v + "</b></div>";
-    const pd = (pr, m) => rs(pr) + (m ? " <small>" + pc0(dsc(pr, m)) + " off</small>" : "");
-    tip.innerHTML = '<div class="th">' + logoImg(ch) + "<b>" + esc(ch) + "</b><span>" + when(p[0]) + "</span></div>" +
-      row("Price", rs(p[1])) + row("Discount", p[3] ? pc0(dsc(p[1], p[3])) : "\u2013") +
-      row("Change from previous", prev ? chgTxt(p[1], p[3], prev[1], prev[3]) : "First in this period");
-    tip.style.display = "block";
-    const b = el.getBoundingClientRect(), w = tip.offsetWidth, hg = tip.offsetHeight;
-    let x = b.left + b.width / 2 - w / 2, y = b.top - hg - 8;
-    if (y < 8) y = b.bottom + 8;
-    tip.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + "px"; tip.style.top = y + "px";
-  };
-  $("history").querySelectorAll(".hit").forEach(el => {
-    el.addEventListener("mouseenter", () => show(el));
-    el.addEventListener("click", e => { e.stopPropagation(); show(el); });
-    el.addEventListener("mouseleave", () => { tip.style.display = "none"; });
-  });
-  if (!window.__htipClose) { window.__htipClose = 1; document.addEventListener("click", () => { const t = $("htip"); if (t) t.style.display = "none"; });
-                             addEventListener("scroll", () => { const t = $("htip"); if (t) t.style.display = "none"; }, {passive: true}); }
+  $("count").textContent = list.length + " SKUs with history";
+  const r = pick, al = AL(r);
+  const series = DATA.channels.filter(c => (r.hist[c] || []).length).map(ch => ({ch,
+    pts: r.hist[ch].map(p => ({t: tms(p[0]), ts: p[0], v: p[1], m: p[3], dot: true}))}));
+  lineChart({title: r.sku, sub: "Selling price", series, step: true, end: tms(DATA.updated),
+    ref: al == null ? null : {v: al, label: (MODE === "bau" ? "BAU " : "Event ") + rs(al)},
+    fmt: v => rs(v),
+    tipVal: p => rs(p.v) + (p.m ? ' <small>' + pc0(dsc(p.v, p.m)) + " off</small>" : ""),
+    delta: (p, q) => { const d = Math.round(p.v - q.v); return d ? (d < 0 ? "↓ ₹" + (-d) : "↑ ₹" + d) : ""; }});
 }
 
-// All SKUs: average discount off MRP on each channel, run by run (SKUs = the filters above)
+// All SKUs: average discount off MRP on each channel, run by run (SKUs = the filters)
 function renderAvgDisc(list) {
   const N = TI + 1, ix = {}; TIMES.forEach((t, i) => ix[t] = i);
   const chans = DATA.channels.filter(ch => list.some(r => (r.hist[ch] || []).length));
-  const S = {};
+  const series = [];
   chans.forEach(ch => {
-    const sum = new Array(N).fill(0), cnt = new Array(N).fill(0), mn = new Array(N).fill(null), mx = new Array(N).fill(null);
+    const sum = new Array(N).fill(0), cnt = new Array(N).fill(0);
     list.forEach(r => {
       const pts = r.hist[ch]; if (!pts) return;
       let k = 0, cur = null;
       for (let t = ix[pts[0][0]]; t < N; t++) {
         while (k < pts.length && ix[pts[k][0]] <= t) { cur = pts[k]; k++; }
-        const d = cur && dsc(cur[1], cur[3]);         // a discount outside 0-80% = MRP misread: left out
-        if (d != null && d >= 0 && d <= 0.8) { sum[t] += d; cnt[t]++; if (mn[t] == null || d < mn[t]) mn[t] = d; if (mx[t] == null || d > mx[t]) mx[t] = d; }
+        const d = cur && dsc(cur[1], cur[3]);            // a discount outside 0-80% = MRP misread: left out
+        if (d != null && d >= 0 && d <= 0.8) { sum[t] += d; cnt[t]++; }
       }
     });
-    S[ch] = sum.map((v, i) => cnt[i] ? [i, v / cnt[i], cnt[i], mn[i], mx[i]] : null).filter(Boolean);
+    const P = []; sum.forEach((v, i) => { if (cnt[i] && i >= FI) P.push({t: tms(TIMES[i]), ts: TIMES[i], v: v / cnt[i]}); });
+    P.forEach((p, i) => p.dot = i === 0 || i === P.length - 1 || Math.abs(p.v - P[i - 1].v) >= 0.01);
+    if (P.length) series.push({ch, pts: P});
   });
-  $("count").textContent = list.length + " SKUs · average discount off MRP · up to " + when(DATA.updated);
-  const vals = chans.flatMap(ch => S[ch].map(p => p[1]));
-  if (!vals.length) { $("history").innerHTML = '<div class="empty">No MRP read yet - discount needs MRP.</div>'; return; }
-  let lo = 0, hi = 1;                                  // each channel gets its own scale (min range 4 pts)
-  const first = Math.min(...chans.filter(c => S[c].length).map(c => S[c][0][0]));
-  const box = $("history").clientWidth || 900, W = Math.max(160, box - (MOBILE() ? 190 : 300)), H = 64;
-  const X = i => 6 + (tms(TIMES[i]) - tms(TIMES[first])) / Math.max(tms(TIMES[TI]) - tms(TIMES[first]), 3600e3) * (W - 12);
-  const Y = v => 6 + (hi - v) / (hi - lo) * (H - 12);
-  let h = '<div class="hhead"><span class="sku">Average discount off MRP</span> <span class="sub">every channel, run by run · ' +
-          "pick one SKU in “Show SKU” to see its selling price and discount</span></div>" +
-          '<div class="hsum">Discount = (MRP − selling price) ÷ MRP, averaged over the SKUs in your filters (80% / Top 50 / category).</div><div class="hgrid">';
-  const tab = [], GEO = {};
-  chans.forEach(ch => {
-    const P = S[ch]; if (!P.length) return;
-    const vs = P.map(p => p[1]), mid = (Math.min(...vs) + Math.max(...vs)) / 2, half = Math.max((Math.max(...vs) - Math.min(...vs)) / 2 * 1.2, 0.02);
-    lo = mid - half; hi = mid + half;
-    let d = ""; P.forEach((p, i) => { d += (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1); });
-    const last = P[P.length - 1], head = P[0];
-    const dayAgo = (() => { const lim = tms(TIMES[TI]) - 86400e3; let b = null; P.forEach(p => { if (tms(TIMES[p[0]]) <= lim) b = p; }); return b; })();
-    const pv = P.length > 1 ? P[P.length - 2] : null;
-    tab.push({ch, now: last[1], n: last[2], lo: last[3], hi: last[4], pv: pv && pv[1]});
-    const ylo = lo, yhi = hi, Yc = v => 6 + (yhi - v) / (yhi - ylo) * (H - 12);
-    GEO[ch] = {P, X, Y: Yc, W, H};
-    // a dot wherever the average moved by 1 point or more since the previous run
-    const moves = P.filter((p, i) => i && Math.abs(p[1] - P[i - 1][1]) >= 0.01);
-    h += '<div class="hrow"><div class="hch">' + logoImg(ch) + "<span>" + esc(ch) + "</span></div>" +
-         '<svg viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" class="spark avgsvg" data-ch="' + esc(ch) + '" role="img" aria-label="' + esc(ch) + ' average discount over time">' +
-         '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="transparent"/>' +
-         '<path d="' + d + '" class="avg"/>' + moves.map(p => '<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Yc(p[1]).toFixed(1) + '" r="2.5" class="avgmv"/>').join("") +
-         '<circle cx="' + X(last[0]).toFixed(1) + '" cy="' + Yc(last[1]).toFixed(1) + '" r="4" class="avgdot"/>' +
-         '<line class="avgx" x1="0" x2="0" y1="0" y2="' + H + '" style="display:none"/><circle class="avgmk" r="5" style="display:none"/></svg>' +
-         '<div class="hnow"><b>' + pc0(last[1]) + '</b><span class="dsc">avg discount</span></div></div>';
+  $("count").textContent = list.length + " SKUs";
+  if (!series.length) { $("history").innerHTML = '<div class="empty">No MRP read yet - discount needs MRP.</div>'; return; }
+  lineChart({title: "Average discount", sub: "off MRP · " + list.length + " SKUs", series, step: false, end: tms(TIMES[TI]),
+    fmt: v => Math.round(v * 100) + "%",
+    tipVal: p => pc0(p.v),
+    delta: (p, q) => { const d = Math.round((p.v - q.v) * 1000) / 10; return d ? (d > 0 ? "↑ " : "↓ ") + Math.abs(d) + " pts" : ""; }});
+}
+
+// One clean chart: a line per channel, a dot where the value changed, hover / tap shows that moment
+const CH_COL = ["#f47230", "#257de0", "#ee7fac", "#6a4ce2", "#00b894", "#f2a600", "#008a17", "#ec4647"];
+const HIDE = new Set();
+function lineChart(o) {
+  const box = $("history"), MOB = MOBILE();
+  const W = Math.max(300, (box.clientWidth || 900)), H = MOB ? 320 : 440;
+  const L = MOB ? 46 : 58, Rm = 16, T = 16, B = 30;
+  o.series.forEach(sr => { const i = DATA.channels.indexOf(sr.ch); sr.col = CH_COL[i % 8]; sr.dash = i >= 8; });
+  const vis = o.series.filter(sr => !HIDE.has(sr.ch));
+  const all = (vis.length ? vis : o.series).flatMap(sr => sr.pts);
+  const t0 = Math.min(...all.map(p => p.t)), t1 = Math.max(o.end || 0, ...all.map(p => p.t)), span = Math.max(t1 - t0, 3600e3);
+  const vs = all.map(p => p.v).concat(o.ref ? [o.ref.v] : []);
+  let lo = Math.min(...vs), hi = Math.max(...vs);
+  const pad = Math.max((hi - lo) * 0.12, Math.abs(hi) * 0.02 || 0.01); lo -= pad; hi += pad;
+  // nice ticks
+  const raw = (hi - lo) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw))), stp = [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k >= raw);
+  lo = Math.floor(lo / stp) * stp; hi = Math.ceil(hi / stp) * stp;
+  const X = t => L + (t - t0) / span * (W - L - Rm), Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  let g = "";
+  for (let v = lo; v <= hi + stp / 2; v += stp)
+    g += '<line class="gl" x1="' + L + '" x2="' + (W - Rm) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '"/>' +
+         '<text class="yl" x="' + (L - 8) + '" y="' + (Y(v) + 4).toFixed(1) + '">' + o.fmt(v) + "</text>";
+  // x ticks on whole days (or hours when the range is short), evenly spread
+  const fmtT = (t, hr) => { const d = new Date(t); return hr ? String(d.getHours()).padStart(2, "0") + ":00" : d.getDate() + " " + d.toLocaleString("en", {month: "short"}); };
+  const hr = span < 2 * 86400e3, unit = hr ? 3600e3 : 86400e3, maxT = MOB ? 4 : 8;
+  let every = 1; while (span / (unit * every) > maxT) every++;
+  const st = new Date(t0); if (hr) st.setMinutes(60, 0, 0); else st.setHours(24, 0, 0, 0);
+  for (let t = st.getTime(); t <= t1; t += unit * every)
+    g += '<line class="gl tk" x1="' + X(t).toFixed(1) + '" x2="' + X(t).toFixed(1) + '" y1="' + (H - B) + '" y2="' + (H - B + 4) + '"/>' +
+         '<text class="xl" x="' + X(t).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + fmtT(t, hr) + "</text>";
+  if (o.ref) g += '<line class="refl" x1="' + L + '" x2="' + (W - Rm) + '" y1="' + Y(o.ref.v).toFixed(1) + '" y2="' + Y(o.ref.v).toFixed(1) + '"/>' +
+                  '<text class="refx" x="' + (W - Rm) + '" y="' + (Y(o.ref.v) - 6).toFixed(1) + '" text-anchor="end">' + esc(o.ref.label) + "</text>";
+  let lines = "", dots = "";
+  vis.forEach(sr => {
+    let d = "";
+    sr.pts.forEach((p, i) => { const x = X(p.t).toFixed(1), y = Y(p.v).toFixed(1);
+      d += !i ? "M" + x + " " + y : o.step ? "H" + x + "V" + y : "L" + x + " " + y; });
+    if (o.step) d += "H" + X(t1).toFixed(1);
+    lines += '<path class="ln" d="' + d + '" stroke="' + sr.col + '"' + (sr.dash ? ' stroke-dasharray="6 4"' : "") + "/>";
+    sr.pts.forEach(p => { if (p.dot) dots += '<circle class="dt" cx="' + X(p.t).toFixed(1) + '" cy="' + Y(p.v).toFixed(1) + '" r="3.5" fill="' + sr.col + '"/>'; });
   });
-  h += '</div><div class="haxis"><span>' + when(TIMES[first]) + "</span><span>" + when(TIMES[TI]) + "</span></div>";
-  const pts = v => v == null ? "–" : Math.round(v * 100) === 0 ? "No change" : (v > 0 ? "Up " : "Down ") + Math.abs(Math.round(v * 100)) + " points";
-  h += '<div class="lbl">Avg discount by channel \u00B7 ' + when(TIMES[TI]) + '</div><table class="ctab dtable"><thead><tr><th class="lft">Channel</th>' +
-       '<th>Avg discount</th><th class="lft">Change from previous run</th></tr></thead><tbody>';
-  tab.sort((a, b) => b.now - a.now).forEach(x => {
-    const c = x.pv == null ? "\u2013" : Math.round((x.now - x.pv) * 1000) === 0 ? "No change" : "Discount " + (x.now > x.pv ? "up " : "down ") + Math.abs(Math.round((x.now - x.pv) * 1000) / 10) + "%";
-    h += '<tr><td class="lft">' + logoImg(x.ch) + " " + esc(x.ch) + "</td><td><b>" + pc0(x.now) + '</b></td><td class="lft">' + c + "</td></tr>";
-  });
-  $("history").innerHTML = h + "</tbody></table>";
-  // hover / tap anywhere on a line -> the run under the pointer: time, average discount, SKUs, change
+  const leg = o.series.map(sr => '<button class="lg' + (HIDE.has(sr.ch) ? " off" : "") + '" data-ch="' + esc(sr.ch) + '"><i style="background:' + sr.col + (sr.dash ? ";background-image:repeating-linear-gradient(90deg," + sr.col + " 0 5px,transparent 5px 8px);background-color:transparent" : "") + '"></i>' + esc(sr.ch) + "</button>").join("");
+  box.innerHTML = '<div class="gcard"><div class="gtitle"><b>' + esc(o.title) + "</b><span>" + esc(o.sub) + '</span></div><div class="glegend">' + leg + "</div>" +
+    '<svg class="gsvg" viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '">' + g + lines + dots +
+    '<line class="gx" y1="' + T + '" y2="' + (H - B) + '" style="display:none"/><g class="gmk"></g>' +
+    '<rect x="' + L + '" y="0" width="' + (W - L - Rm) + '" height="' + H + '" fill="transparent" class="ghit"/></svg></div>';
+  box.querySelectorAll(".lg").forEach(b => b.onclick = () => { HIDE.has(b.dataset.ch) ? HIDE.delete(b.dataset.ch) : HIDE.add(b.dataset.ch);
+    if (HIDE.size >= o.series.length) HIDE.delete(b.dataset.ch); render(); });
+  // hover / tap: snap to the nearest moment any channel was read
+  const svg = box.querySelector(".gsvg"), gx = svg.querySelector(".gx"), mk = svg.querySelector(".gmk");
+  const times = [...new Set(vis.flatMap(sr => sr.pts.map(p => p.t)))].sort((a, b) => a - b);
   const tip = $("htip") || document.body.appendChild(Object.assign(document.createElement("div"), {id: "htip", className: "htip"}));
-  const word = v => Math.abs(v) < 0.005 ? "No change" : (v > 0 ? "Up by " : "Down by ") + Math.abs(Math.round(v * 1000) / 10) + " points";
-  $("history").querySelectorAll(".avgsvg").forEach(svg => {
-    const g = GEO[svg.dataset.ch], mk = svg.querySelector(".avgmk"), xl = svg.querySelector(".avgx");
-    const move = ev => {
-      const b = svg.getBoundingClientRect(), px = ((ev.touches ? ev.touches[0].clientX : ev.clientX) - b.left) / b.width * g.W;
-      let k = 0; g.P.forEach((p, i) => { if (Math.abs(g.X(p[0]) - px) < Math.abs(g.X(g.P[k][0]) - px)) k = i; });
-      const p = g.P[k], prev = k ? g.P[k - 1] : null, cx = g.X(p[0]), cy = g.Y(p[1]);
-      mk.setAttribute("cx", cx); mk.setAttribute("cy", cy); mk.style.display = ""; xl.setAttribute("x1", cx); xl.setAttribute("x2", cx); xl.style.display = "";
-      const row = (a, v) => '<div class="tr"><span>' + a + "</span><b>" + v + "</b></div>";
-      tip.innerHTML = '<div class="th">' + logoImg(svg.dataset.ch) + "<b>" + esc(svg.dataset.ch) + "</b><span>" + when(TIMES[p[0]]) + "</span></div>" +
-        row("Avg discount", pc0(p[1])) +
-        row("Change from previous", !prev ? "First in this period" : Math.round((p[1] - prev[1]) * 1000) === 0 ? "No change" :
-            "Discount " + (p[1] > prev[1] ? "up " : "down ") + Math.abs(Math.round((p[1] - prev[1]) * 1000) / 10) + "%");
-      tip.style.display = "block";
-      const w = tip.offsetWidth, hg = tip.offsetHeight, sx = b.left + cx / g.W * b.width;
-      let y = b.top - hg - 8; if (y < 8) y = b.bottom + 8;
-      tip.style.left = Math.max(8, Math.min(sx - w / 2, innerWidth - w - 8)) + "px"; tip.style.top = y + "px";
-    };
-    const hide = () => { tip.style.display = "none"; mk.style.display = "none"; xl.style.display = "none"; };
-    svg.addEventListener("mousemove", move); svg.addEventListener("click", e => { e.stopPropagation(); move(e); });
-    svg.addEventListener("touchstart", move, {passive: true}); svg.addEventListener("mouseleave", hide);
-  });
+  const move = ev => {
+    const b = svg.getBoundingClientRect(), px = ((ev.touches ? ev.touches[0].clientX : ev.clientX) - b.left) / b.width * W;
+    let t = times[0]; times.forEach(x => { if (Math.abs(X(x) - px) < Math.abs(X(t) - px)) t = x; });
+    gx.setAttribute("x1", X(t)); gx.setAttribute("x2", X(t)); gx.style.display = "";
+    let rowsH = "", m = "", ts = "";
+    vis.map(sr => { let k = -1; sr.pts.forEach((p, i) => { if (p.t <= t) k = i; }); return {sr, k}; }).filter(x => x.k >= 0)
+      .sort((a, b) => b.sr.pts[b.k].v - a.sr.pts[a.k].v).forEach(({sr, k}) => {
+        const p = sr.pts[k], now = p.t === t, ch = now && k ? o.delta(p, sr.pts[k - 1]) : "";
+        if (now) ts = p.ts;
+        m += '<circle cx="' + X(t) + '" cy="' + Y(p.v) + '" r="' + (now ? 5.5 : 4) + '" fill="' + sr.col + '" class="mkc"/>';
+        rowsH += '<div class="tr' + (now ? "" : " dim") + '"><span><i style="background:' + sr.col + '"></i>' + esc(sr.ch) + "</span><b>" + o.tipVal(p) +
+                 (ch ? ' <em class="' + (ch[0] === "↓" ? "dn" : "up") + '">' + ch + "</em>" : "") + "</b></div>";
+      });
+    mk.innerHTML = m;
+    tip.innerHTML = '<div class="th"><b>' + (ts ? when(ts) : "") + "</b></div>" + rowsH;
+    tip.style.display = "block";
+    const w = tip.offsetWidth, hg = tip.offsetHeight, sx = b.left + X(t) / W * b.width;
+    let x = sx + 14; if (x + w > innerWidth - 8) x = sx - w - 14;
+    tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, Math.min(b.top + 20, innerHeight - hg - 8)) + "px";
+  };
+  const hide = () => { tip.style.display = "none"; gx.style.display = "none"; mk.innerHTML = ""; };
+  svg.addEventListener("mousemove", move); svg.addEventListener("mouseleave", hide);
+  svg.addEventListener("click", e => { e.stopPropagation(); move(e); });
+  svg.addEventListener("touchstart", move, {passive: true});
   if (!window.__htipClose) { window.__htipClose = 1; document.addEventListener("click", () => { const t = $("htip"); if (t) t.style.display = "none"; });
                              addEventListener("scroll", () => { const t = $("htip"); if (t) t.style.display = "none"; }, {passive: true}); }
 }
