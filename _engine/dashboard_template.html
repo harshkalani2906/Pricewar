@@ -398,6 +398,8 @@
   .namecard b { font-size: 18px; } .namecard p { color: var(--muted); font-size: 13px; margin: 6px 0 12px; }
   .namecard input { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--bg); color: var(--text); }
   .namebtns { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+  .namehint { font-size: 11px !important; margin: 8px 0 0 !important; }
+  .namebtns button:disabled { opacity: .4; cursor: not-allowed; }
   .namebtns button:first-child { background: var(--btn); color: var(--btn-tx); border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 700; cursor: pointer; }
   @media (max-width: 700px) { .whowrap { position: static; } .whop { position: fixed; left: 8px; right: 8px; top: 10px; width: auto; max-height: calc(100vh - 20px); overflow: auto; } }
 </style>
@@ -493,7 +495,7 @@
 <div id="namebox" class="namebox" hidden><div class="namecard">
   <b>Welcome to Price War</b><p>What's your name? It is shown in "watching", so the team knows who is looking.</p>
   <input id="namein" maxlength="40" placeholder="Your name" autocomplete="name">
-  <div class="namebtns"><button id="namego">Continue</button><button id="nameskip" class="lnk">Skip</button></div>
+  <div class="namebtns"><button id="namego" disabled>Continue</button></div><p class="namehint">Asked only once on this computer / phone.</p>
 </div></div>
 <nav class="tabs">
   <button class="tab on" data-v="all">All channels</button>
@@ -1212,20 +1214,31 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
   const BROKER = new URLSearchParams(location.search).get("broker") || "wss://broker.hivemq.com:8884/mqtt";
   const LIB = "https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js";
   const me = Math.random().toString(36).slice(2, 10), seen = {}, ttl = 40000, names = {};
-  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+  // the name is kept in this browser for good: local storage + a 10-year cookie (if one is cleared, the other still has it)
+  const store = (k, v) => {
+    if (v === undefined) {
+      let x = null;
+      try { x = localStorage.getItem(k); } catch (e) {}
+      if (!x) { const m = document.cookie.match(new RegExp("(?:^|; )" + k + "=([^;]*)")); if (m) x = decodeURIComponent(m[1]); }
+      return x;
+    }
+    try { localStorage.setItem(k, v); } catch (e) {}
+    try { document.cookie = k + "=" + encodeURIComponent(v) + "; max-age=315360000; path=/; SameSite=Lax"; } catch (e) {}
+  };
   let myName = store("pw_name") || "";
   const dev = MOBILE() ? "m" : "c";
   const T_VIEW = "nathabit/pricewar-7f3k2q/viewers";
   let past = null;
   function askName(force) {
     if (myName && !force) return;
-    $("namein").value = myName; $("namebox").hidden = false; setTimeout(() => $("namein").focus(), 50);
+    $("namein").value = myName; $("namego").disabled = !(myName.length >= 2); $("namebox").hidden = false; setTimeout(() => $("namein").focus(), 50);
   }
-  const setName = n => { myName = (n || "").trim().slice(0, 40) || "Guest"; store("pw_name", myName); $("namebox").hidden = true; names[me] = myName;
+  const setName = n => { myName = (n || "").trim().slice(0, 40); store("pw_name", myName); $("namebox").hidden = true; names[me] = myName;
                          if (window.PWC && window.PWC.connected) window.PWC.publish(TOPIC, JSON.stringify({id: me, n: myName, d: dev})); paintWho(); };
-  $("namego").onclick = () => setName($("namein").value);
-  $("namein").onkeydown = e => { if (e.key === "Enter") setName($("namein").value); };
-  $("nameskip").onclick = () => setName("Guest");
+  const okName = () => $("namein").value.trim().length >= 2;
+  $("namein").oninput = () => { $("namego").disabled = !okName(); };
+  $("namego").onclick = () => { if (okName()) setName($("namein").value); };
+  $("namein").onkeydown = e => { if (e.key === "Enter" && okName()) setName($("namein").value); };
   $("whoname").onclick = () => askName(true);
   $("watch").onclick = e => { e.stopPropagation(); $("whop").hidden = !$("whop").hidden; paintWho(); };
   $("whop").onclick = e => e.stopPropagation();
