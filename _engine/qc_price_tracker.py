@@ -848,7 +848,15 @@ def ensure_listener():
     vbs = os.path.join(ROOT, "run_listener.vbs")
     try:
         if os.path.exists(alive) and time.time() - os.path.getmtime(alive) < 5 * 60:
-            return
+            # running - but restart it when its code was updated after it started
+            pid, _, start = open(alive).read().strip().partition("|")
+            code = os.path.join(HERE, "check_now_listener.py")
+            if not (pid.isdigit() and os.path.exists(code) and os.path.getmtime(code) > float(start or 0) + 5):
+                return
+            import subprocess
+            subprocess.call(["taskkill", "/PID", pid, "/F"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) \
+                if os.name == "nt" else None
+            print("Restarting the 'Check price now' listener (updated)")
         if os.name == "nt" and os.path.exists(vbs):
             import subprocess
             subprocess.Popen(["wscript.exe", vbs], cwd=ROOT, close_fds=True,

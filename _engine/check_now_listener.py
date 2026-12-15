@@ -31,11 +31,15 @@ if os.environ.get("PW_BROKER"):                       # testing only, e.g. local
     BROKER, PORT = os.environ["PW_BROKER"].split(":")[0], int(os.environ["PW_BROKER"].split(":")[1])
 BASE = "nathabit/pricewar-7f3k2q/"
 T_CHECK, T_STATUS, T_LAPTOP = BASE + "check", BASE + "status", BASE + "laptop"
+T_WATCH, T_VIEWERS = BASE + "watching", BASE + "viewers"
+VIEW_LOG = os.path.join(ROOT, "2_Output", "viewers", "dashboard_viewers.csv")
+VIEW_DAYS = 30
 
 CHANNELS = ["amazon", "amazonnow", "flipkart", "myntra", "nykaa", "firstcry",
             "blinkit", "zepto", "instamart", "bigbasket", "fkminutes"]
 TIERS = ["top10", "top20", "top50"]
 MIN_GAP = 120            # seconds between two checks started from the dashboard
+START = time.time()
 
 
 def log(msg):
@@ -64,6 +68,7 @@ class Listener:
         self.mqtt = need_paho()
         self.lock = threading.Lock()
         self.pending = None          # {"ch": set, "tier": str, "ids": [request ids]}
+        self.visits = {}             # open dashboards: id -> {name, dev, start, last}
         self.running = None
         self.last_start = 0.0
         self.wake = threading.Event()
@@ -92,7 +97,7 @@ class Listener:
         try:
             os.makedirs(os.path.dirname(ALIVE), exist_ok=True)
             with open(ALIVE, "w") as fh:
-                fh.write(str(os.getpid()))
+                fh.write(f"{os.getpid()}|{START}")      # the tracker restarts us when this file's code is newer
         except OSError:
             pass
         busy = os.path.exists(LOCK) and time.time() - os.path.getmtime(LOCK) < 3600
@@ -104,9 +109,93 @@ class Listener:
     def on_connect(self, client, userdata, *rest):
         log("connected to the message server - waiting for 'Check price now' requests")
         client.subscribe(T_CHECK)
+        client.subscribe(T_WATCH)
         self.heartbeat()
 
+    # ---- who is watching the dashboard ---------------------------------
+    # every open dashboard pings {id, n: name, d: device} every 15 s and {id, bye: 1} when closed.
+    # A visit is logged when it ends (bye, or no ping for 60 s) to 2_Output\viewers\dashboard_viewers.csv
+    def on_watch(self, d):
+        vid = str(d.get("id") or "")
+        if not re.fullmatch(r"[a-z0-9]{4,16}", vid):
+            return
+        name = re.sub(r"[^\w .@&()-]", "", str(d.get("n") or ""))[:40].strip()
+        dev = "Mobile" if d.get("d") == "m" else "Computer"
+        now = time.time()
+        with self.lock:
+            v = self.visits.setdefault(vid, {"name": name or "Guest", "dev": dev, "start": now, "last": now})
+            v["last"] = now
+            if name and (name != "Guest" or v["name"] == "Guest"):
+                v["name"] = name                              # a real name always wins over "Guest"
+            ended = d.get("bye")
+        if ended:
+            self.close_visit(vid)
+
+    def close_visit(self, vid):
+        with self.lock:
+            v = self.visits.pop(vid, None)
+        if not v:
+            return
+        mins = max(0.1, (v["last"] - v["start"]) / 60)
+        row = [dt.datetime.fromtimestamp(v["start"]).strftime("%Y-%m-%d"), v["name"], v["dev"],
+               dt.datetime.fromtimestamp(v["start"]).strftime("%H:%M"),
+               dt.datetime.fromtimestamp(v["last"]).strftime("%H:%M"), round(mins, 1)]
+        try:
+            import csv
+            os.makedirs(os.path.dirname(VIEW_LOG), exist_ok=True)
+            new = not os.path.exists(VIEW_LOG)
+            with open(VIEW_LOG, "a", newline="", encoding="utf-8-sig") as fh:
+                w = csv.writer(fh)
+                if new:
+                    w.writerow(["Date", "Name", "Device", "Opened", "Closed", "Minutes"])
+                w.writerow(row)
+        except Exception as e:
+            log(f"viewer log not written: {e}")
+        self.publish_viewers()
+
+    def publish_viewers(self):
+        """Last 30 days per person (visits, minutes, last seen) -> retained message the dashboard shows."""
+        try:
+            import csv
+            rows = []
+            if os.path.exists(VIEW_LOG):
+                with open(VIEW_LOG, encoding="utf-8-sig") as fh:
+                    rows = list(csv.DictReader(fh))
+            cut = (dt.date.today() - dt.timedelta(days=VIEW_DAYS)).isoformat()
+            keep = [r for r in rows if r["Date"] >= cut]
+            if len(keep) != len(rows):                       # older than 30 days -> deleted
+                with open(VIEW_LOG, "w", newline="", encoding="utf-8-sig") as fh:
+                    w = csv.DictWriter(fh, fieldnames=["Date", "Name", "Device", "Opened", "Closed", "Minutes"])
+                    w.writeheader()
+                    w.writerows(keep)
+            per = {}
+            for r in keep:
+                p = per.setdefault(r["Name"], {"n": r["Name"], "v": 0, "m": 0.0, "last": "", "today": 0})
+                p["v"] += 1
+                p["m"] += float(r["Minutes"] or 0)
+                p["last"] = max(p["last"], r["Date"] + " " + r["Closed"])
+                p["today"] += r["Date"] == dt.date.today().isoformat()
+            out = sorted(per.values(), key=lambda x: x["last"], reverse=True)[:60]
+            for p in out:
+                p["m"] = round(p["m"])
+            self.c.publish(T_VIEWERS, json.dumps({"at": dt.datetime.now().strftime("%Y-%m-%d %H:%M"), "people": out}), retain=True)
+        except Exception as e:
+            log(f"viewer summary not sent: {e}")
+
+    def sweep_visits(self):
+        now = time.time()
+        with self.lock:
+            gone = [k for k, v in self.visits.items() if now - v["last"] > 60]
+        for k in gone:
+            self.close_visit(k)
+
     def on_message(self, client, userdata, msg):
+        if msg.topic == T_WATCH:
+            try:
+                self.on_watch(json.loads(msg.payload.decode("utf-8")))
+            except Exception:
+                pass
+            return
         try:
             d = json.loads(msg.payload.decode("utf-8"))
         except Exception:
@@ -263,9 +352,15 @@ class Listener:
         threading.Thread(target=self.worker, daemon=True).start()
 
         def beat():
+            n = 0
             while True:
-                time.sleep(60)
-                self.heartbeat()
+                time.sleep(30)
+                self.sweep_visits()
+                n += 1
+                if n % 2 == 0:
+                    self.heartbeat()
+                if n == 2 or n % 20 == 0:
+                    self.publish_viewers()
         threading.Thread(target=beat, daemon=True).start()
         while True:
             try:
