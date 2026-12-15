@@ -380,29 +380,6 @@
   .htip .tr { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-top: 1px solid var(--line); }
   .htip .tr span { color: var(--muted); } .htip small { color: var(--muted); font-weight: 400; }
   .htip .tn { margin-top: 6px; font-size: 11px; color: var(--muted); }
-  .whowrap { position: relative; }
-  button.watch { font: inherit; background: var(--bg); cursor: pointer; }
-  .whop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: 380px; background: var(--bg); color: var(--text); border: 1px solid var(--line);
-          border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.18); padding: 12px 14px; font-size: 13px; }
-  .whop[hidden] { display: none; }
-  .whoh { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 0 6px; } .whoh span { font-size: 11px; color: var(--muted); }
-  .whonow { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  .whonow span { border: 1px solid #b7e4c7; background: #e3f5e9; color: #146c3f; border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
-  .whonow span.me { border-color: #146c3f; }
-  .whot { width: 100%; border-collapse: collapse; font-size: 12px; } .whot th, .whot td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: center; }
-  .whot .lft { text-align: left; } .whot th { color: var(--muted); font-weight: 600; }
-  .whonote { margin-top: 8px; font-size: 11px; color: var(--muted); }
-  .namebox { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
-  .namebox[hidden] { display: none; }
-  .namecard { background: var(--bg); color: var(--text); border-radius: 14px; padding: 20px; width: 100%; max-width: 360px; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
-  .namecard b { font-size: 18px; } .namecard p { color: var(--muted); font-size: 13px; margin: 6px 0 12px; }
-  .namecard input { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--bg); color: var(--text); }
-  .namebtns { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
-  .namecard input { margin-top: 12px; }
-  .nameerr { color: #b3001b !important; font-size: 12px !important; min-height: 16px; margin: 6px 0 0 !important; }
-  .namebtns button:disabled { opacity: .4; cursor: not-allowed; }
-  .namebtns button:first-child { background: var(--btn); color: var(--btn-tx); border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 700; cursor: pointer; }
-  @media (max-width: 700px) { .whowrap { position: static; } .whop { position: fixed; left: 8px; right: 8px; top: 10px; width: auto; max-height: calc(100vh - 20px); overflow: auto; } }
 </style>
 </head>
 <body>
@@ -453,14 +430,7 @@
     <span title="Darker = bigger gap from the Event/BAU price: up to 5%, 5-10%, 10-20%, over 20%">Above <span class="scale"><i class="high1"></i><i class="high2"></i><i class="high3"></i><i class="high4"></i></span></span>
     <span style="color:var(--oos-tx)">OOS = out of stock</span>
   </div>
-  <span class="whowrap"><button id="watch" class="watch" hidden title="Who is watching - click"><i class="live"></i><b id="wn">1</b> watching</button>
-    <div id="whop" class="whop" hidden>
-      <div class="whoh"><b>Watching now</b><button type="button" class="lnk" id="whoname">change my email</button></div>
-      <div id="whonow" class="whonow"></div>
-      <div class="whoh"><b>Who opened it</b><span id="whoat"></span></div>
-      <table class="whot"><thead><tr><th class="lft">Name</th><th>Today</th><th>Visits</th><th>Minutes</th><th>Last seen</th></tr></thead><tbody id="whopast"></tbody></table>
-      <div class="whonote">Last 30 days. Full list on the spare laptop: 2_Output\viewers\dashboard_viewers.csv</div>
-    </div></span>
+  <span id="watch" class="watch" hidden title="People who have this dashboard open right now"><i class="live"></i><b id="wn">1</b> watching</span>
   <div class="chkwrap">
     <button id="chk" class="chkbtn" aria-expanded="false" aria-controls="chkp">&#9889; Check price now</button>
     <div id="chkp" class="chkp" hidden>
@@ -493,12 +463,6 @@
   <i class="ember" style="left:83%;animation-delay:1.3s"></i><i class="ember" style="left:93%;animation-delay:2.1s"></i>
   <button class="wx" id="wx" title="Hide">&times;</button>
 </div>
-<div id="namebox" class="namebox" hidden><div class="namecard">
-  <b>Price War</b>
-  <input id="namein" type="email" maxlength="60" placeholder="name@nathabit.in" autocomplete="email">
-  <p class="nameerr" id="nameerr"></p>
-  <div class="namebtns"><button id="namego" disabled>Continue</button></div>
-</div></div>
 <nav class="tabs">
   <button class="tab on" data-v="all">All channels</button>
   <button class="tab" data-v="qc">QC &middot; city wise</button>
@@ -1215,52 +1179,8 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
   const TOPIC = "nathabit/pricewar-7f3k2q/watching";
   const BROKER = new URLSearchParams(location.search).get("broker") || "wss://broker.hivemq.com:8884/mqtt";
   const LIB = "https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js";
-  const me = Math.random().toString(36).slice(2, 10), seen = {}, ttl = 40000, names = {};
+  const me = Math.random().toString(36).slice(2, 10), seen = {}, ttl = 40000;
   // the name is kept in this browser for good: local storage + a 10-year cookie (if one is cleared, the other still has it)
-  const store = (k, v) => {
-    if (v === undefined) {
-      let x = null;
-      try { x = localStorage.getItem(k); } catch (e) {}
-      if (!x) { const m = document.cookie.match(new RegExp("(?:^|; )" + k + "=([^;]*)")); if (m) x = decodeURIComponent(m[1]); }
-      return x;
-    }
-    try { localStorage.setItem(k, v); } catch (e) {}
-    try { document.cookie = k + "=" + encodeURIComponent(v) + "; max-age=315360000; path=/; SameSite=Lax"; } catch (e) {}
-  };
-  // viewer = their Nat Habit email (must end with @nathabit.in); shown as a name: harsh.kalani@ -> Harsh Kalani
-  const EMAIL = /^[a-z0-9._%+-]+@nathabit\.in$/i;
-  const nice = e => { e = String(e || ""); if (!e.includes("@")) return e || "Guest";
-    return e.split("@")[0].split(/[._-]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1).toLowerCase()).join(" "); };
-  let myName = store("pw_email") || "";
-  if (!EMAIL.test(myName)) myName = "";
-  const dev = MOBILE() ? "m" : "c";
-  const T_VIEW = "nathabit/pricewar-7f3k2q/viewers";
-  let past = null;
-  function askName(force) {
-    if (myName && !force) return;
-    $("namein").value = myName; $("namego").disabled = !EMAIL.test(myName); $("nameerr").textContent = ""; $("namebox").hidden = false; setTimeout(() => $("namein").focus(), 50);
-  }
-  const setName = n => { myName = (n || "").trim().toLowerCase().slice(0, 60); store("pw_email", myName); $("namebox").hidden = true; names[me] = myName;
-                         if (window.PWC && window.PWC.connected) window.PWC.publish(TOPIC, JSON.stringify({id: me, n: myName, d: dev})); paintWho(); };
-  const okName = () => EMAIL.test($("namein").value.trim());
-  $("namein").oninput = () => { const v = $("namein").value.trim(); $("namego").disabled = !okName();
-    $("nameerr").textContent = v.includes("@") && !okName() ? "Use your @nathabit.in email" : ""; };
-  $("namego").onclick = () => { if (okName()) setName($("namein").value); };
-  $("namein").onkeydown = e => { if (e.key === "Enter" && okName()) setName($("namein").value); };
-  $("whoname").onclick = () => askName(true);
-  $("watch").onclick = e => { e.stopPropagation(); $("whop").hidden = !$("whop").hidden; paintWho(); };
-  $("whop").onclick = e => e.stopPropagation();
-  document.addEventListener("click", () => { $("whop").hidden = true; });
-  function paintWho() {
-    names[me] = myName;
-    $("whonow").innerHTML = Object.keys(seen).map(k => '<span class="' + (k === me ? "me" : "") + '" title="' + esc(names[k] || "") + '">' +
-      esc(nice(names[k])) + "</span>").join("");
-    const P = (past && past.people) || [];
-    $("whoat").textContent = past ? "updated " + past.at : "waiting for the spare laptop\u2026";
-    $("whopast").innerHTML = P.length ? P.map(x => '<tr><td class="lft">' + esc(nice(x.n)) + "</td><td>" + (x.today || "\u2013") + "</td><td>" + x.v + "</td><td>" + x.m +
-                                                   "</td><td>" + esc(when(x.last)) + "</td></tr>").join("") : '<tr><td colspan="5" class="lft">No visits logged yet.</td></tr>';
-  }
-  askName(false);
   let hidden = false, last = 0;
   function show() {
     const now = Date.now();
@@ -1273,7 +1193,6 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
     $("wmsg").textContent = n + " people are watching the prices right now";
     $("warban").hidden = !war || hidden;
     last = n;
-    if (!$("whop").hidden) paintWho();
   }
   $("wx").onclick = () => { hidden = true; show(); };
   function start() {
@@ -1282,19 +1201,17 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
       c = mqtt.connect(BROKER, {clientId: "pw_" + me, clean: true, reconnectPeriod: 5000, connectTimeout: 10000,
                                 will: {topic: TOPIC, payload: JSON.stringify({id: me, bye: 1}), qos: 0, retain: false}});
     } catch (e) { return; }
-    const ping = () => c.connected && c.publish(TOPIC, JSON.stringify({id: me, n: myName, d: dev}));
-    c.on("connect", () => { c.subscribe([TOPIC, T_VIEW], () => ping()); });
+    const ping = () => c.connected && c.publish(TOPIC, JSON.stringify({id: me}));
+    c.on("connect", () => { c.subscribe(TOPIC, () => ping()); });
     window.PWC = c; document.dispatchEvent(new Event("pwc"));
     c.on("message", (t, m) => {
-      if (t === T_VIEW) { try { past = JSON.parse(m.toString()); paintWho(); } catch (e) {} return; }
       if (t !== TOPIC) return;
       try { const d = JSON.parse(m.toString()); if (!d.id || d.id === me) return;
-            if (d.n) names[d.id] = String(d.n).slice(0, 40);
             if (d.bye) delete seen[d.id]; else { const isNew = !seen[d.id]; seen[d.id] = Date.now(); if (isNew) ping(); }
             show(); } catch (e) {}
     });
     setInterval(() => { ping(); show(); }, 15000);
-    addEventListener("pagehide", () => { try { c.publish(TOPIC, JSON.stringify({id: me, n: myName, bye: 1})); c.end(true); } catch (e) {} });
+    addEventListener("pagehide", () => { try { c.publish(TOPIC, JSON.stringify({id: me, bye: 1})); c.end(true); } catch (e) {} });
     show();
   }
   const sc = document.createElement("script"); sc.src = LIB; sc.onload = start; sc.onerror = () => {};

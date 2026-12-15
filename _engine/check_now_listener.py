@@ -109,7 +109,7 @@ class Listener:
     def on_connect(self, client, userdata, *rest):
         log("connected to the message server - waiting for 'Check price now' requests")
         client.subscribe(T_CHECK)
-        client.subscribe(T_WATCH)
+        client.publish(T_VIEWERS, b"", retain=True)        # viewer list switched off: clear the old one
         self.heartbeat()
 
     # ---- who is watching the dashboard ---------------------------------
@@ -359,12 +359,10 @@ class Listener:
             n = 0
             while True:
                 time.sleep(30)
-                self.sweep_visits()
                 n += 1
                 if n % 2 == 0:
                     self.heartbeat()
-                if n == 2 or n % 20 == 0:
-                    self.publish_viewers()
+
         threading.Thread(target=beat, daemon=True).start()
         while True:
             try:
