@@ -367,6 +367,9 @@
     .prow { grid-template-columns: 34px minmax(0, 1fr) 56px; gap: 8px; } .pch span { display: none; } .pnow { font-size: 13px; } }
   .brand svg#katanas { width: 64px; height: 48px; }
   @media (max-width: 700px) { .brand svg#katanas { width: 44px; height: 34px; } }
+  .watch { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); padding: 0 6px; }
+  .watch[hidden] { display: none; } .watch b { color: var(--text); }
+  .watch .live { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #22a06b; box-shadow: 0 0 0 3px rgba(34,160,107,.18); }
   /* smaller Event | BAU */
   .modeseg { width: 170px !important; border-radius: 10px !important; }
   .modeseg .sg { padding: 6px 0 !important; font-size: 13px !important; border-radius: 8px !important; }
@@ -418,6 +421,7 @@
   <div class="modeseg" role="group" aria-label="Compare with"><button class="sg" data-m="event">Event</button><button class="sg on" data-m="bau">BAU</button></div>
 </div>
 <div class="toolbar">
+  <span id="watch" class="watch" hidden title="People who have this dashboard open right now"><i class="live"></i><b id="wn">1</b> watching</span>
   <div class="pop datepop"><button class="tb" id="bdate" data-sheet="sdate">&#128197; <span id="bdatet">Live</span></button>
     <div class="sheet" id="sdate" hidden><h4>Time range</h4>
       <div class="row"><span>From</span><span class="rng"><input type="date" id="fdate0"><select id="ftime0"></select></span></div>
@@ -1129,8 +1133,21 @@ if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)
   const go = () => {
     const sc = document.createElement("script"); sc.src = "https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js";
     sc.onload = () => { try {
-      window.PWC = mqtt.connect(BROKER, {clientId: "pw_" + Math.random().toString(36).slice(2, 10), clean: true, reconnectPeriod: 5000, connectTimeout: 10000});
-      document.dispatchEvent(new Event("pwc")); } catch (e) {} };
+      const me = Math.random().toString(36).slice(2, 10), TOPIC = "nathabit/pricewar-7f3k2q/watching", seen = {};
+      const c = window.PWC = mqtt.connect(BROKER, {clientId: "pw_" + me, clean: true, reconnectPeriod: 5000, connectTimeout: 10000,
+                                                   will: {topic: TOPIC, payload: JSON.stringify({id: me, bye: 1}), qos: 0, retain: false}});
+      document.dispatchEvent(new Event("pwc"));
+      // people watching: every open page sends a tiny "I'm here" ping (a random id only) every 15 s
+      const show = () => { const now = Date.now(); Object.keys(seen).forEach(k => { if (now - seen[k] > 40000) delete seen[k]; }); seen[me] = now;
+                           $("watch").hidden = false; $("wn").textContent = Object.keys(seen).length; };
+      const ping = () => c.connected && c.publish(TOPIC, JSON.stringify({id: me}));
+      c.on("connect", () => c.subscribe(TOPIC, () => { ping(); show(); }));
+      c.on("message", (t, m) => { if (t !== TOPIC) return;
+        try { const d = JSON.parse(m.toString()); if (!d.id || d.id === me) return;
+              if (d.bye) delete seen[d.id]; else { const isNew = !seen[d.id]; seen[d.id] = Date.now(); if (isNew) ping(); } show(); } catch (e) {} });
+      setInterval(() => { ping(); show(); }, 15000);
+      addEventListener("pagehide", () => { try { c.publish(TOPIC, JSON.stringify({id: me, bye: 1})); } catch (e) {} });
+    } catch (e) {} };
     document.head.appendChild(sc);
   };
   setTimeout(go, 1200);
