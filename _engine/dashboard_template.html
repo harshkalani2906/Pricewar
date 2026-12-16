@@ -344,6 +344,12 @@
   .psvg .gl { stroke: var(--line); } .psvg .gx { stroke: var(--muted); stroke-width: 1; }
   .psvg .refl { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 4; }
   .pnow { text-align: right; font-size: 15px; }
+  .prow { transition: opacity .15s, background .15s; border-radius: 10px; }
+  .prow.cold { opacity: .35; } .prow.hot { background: var(--pill); }
+  .htip .tr.me { background: var(--pill); margin: 0 -6px; padding: 4px 6px; border-radius: 8px; border-top-color: transparent; }
+  .htip .tr.me span, .htip .tr.me b { color: var(--text); font-weight: 700; }
+  .htip u { text-decoration: none; font-size: 10px; font-weight: 700; border-radius: 999px; padding: 1px 6px; margin-left: 6px; }
+  .htip u.tlo, .htip u.thi { background: var(--text); color: var(--bg); }
   .pax { border: 0; padding-top: 2px; } .axl { position: relative; height: 16px; }
   .axl span { position: absolute; transform: translateX(-50%); color: var(--muted); font-size: 11px; white-space: nowrap; }
   .pref { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; margin: 8px 0 4px; }
@@ -816,25 +822,35 @@ function lineChart(o) {
   const move = (ev, svg) => {
     const b = svg.getBoundingClientRect(), cx = ev.touches ? ev.touches[0].clientX : ev.clientX, px = (cx - b.left) / b.width * W;
     let t = times[0]; times.forEach(x => { if (Math.abs(X(x) - px) < Math.abs(X(t) - px)) t = x; });
-    let rows = "", ts = "";
+    let ts = "";
+    const me = svgs.indexOf(svg), R = [];
     o.series.forEach((sr, si) => {
       const sv = svgs[si], gx = sv.querySelector(".gx"), mk = sv.querySelector(".mkc");
+      sv.closest(".prow").classList.toggle("hot", si === me); sv.closest(".prow").classList.toggle("cold", si !== me);
       gx.setAttribute("x1", X(t)); gx.setAttribute("x2", X(t)); gx.style.display = "";
       let k = -1; sr.pts.forEach((p, i) => { if (p.t <= t) k = i; });
       if (k < 0) { mk.style.display = "none"; return; }
-      const p = sr.pts[k], now = p.t === t, chg = now && k ? o.delta(p, sr.pts[k - 1]) : "";
+      const p = sr.pts[k], now = p.t === t;
       if (now) ts = p.ts;
-      mk.setAttribute("cx", X(t)); mk.setAttribute("cy", sr.Y(p.v)); mk.setAttribute("r", now ? 5.5 : 4); mk.style.display = "";
-      rows += '<div class="tr' + (now ? "" : " dim") + '"><span><i style="background:' + sr.col + '"></i>' + esc(sr.ch) + "</span><b>" + o.tipVal(p) +
-              (chg ? ' <em class="' + (chg[0] === "↓" ? "dn" : "up") + '">' + chg + "</em>" : "") + "</b></div>";
+      mk.setAttribute("cx", X(t)); mk.setAttribute("cy", sr.Y(p.v)); mk.setAttribute("r", si === me ? 6 : 4); mk.style.display = "";
+      R.push({sr, si, p, chg: now && k ? o.delta(p, sr.pts[k - 1]) : ""});
     });
+    // fixed channel order (never re-sorted); the hovered channel is highlighted; lowest + highest are tagged
+    const vals = R.map(x => x.p.v), lo = Math.min(...vals), hi = Math.max(...vals);
+    if (!ts) { const h = R.find(x => x.si === me) || R[0]; if (h) ts = TIMES.find(z => tms(z) === t) || h.p.ts; }
+    const rows = R.map(({sr, si, p, chg}) => {
+      const tag = lo === hi ? "" : p.v === lo ? '<u class="tlo">\u25BC Lowest</u>' : p.v === hi ? '<u class="thi">\u25B2 Highest</u>' : "";
+      return '<div class="tr' + (si === me ? " me" : "") + '"><span><i style="background:' + sr.col + '"></i>' + esc(sr.ch) + tag + "</span><b>" + o.tipVal(p) +
+             (chg ? ' <em class="' + (chg[0] === "\u2193" ? "dn" : "up") + '">' + chg + "</em>" : "") + "</b></div>";
+    }).join("");
     tip.innerHTML = '<div class="th"><b>' + (ts ? when(ts) : "") + "</b></div>" + rows;
     tip.style.display = "block";
     const w = tip.offsetWidth, hg = tip.offsetHeight, sx = b.left + X(t) / W * b.width, cy = ev.touches ? ev.touches[0].clientY : ev.clientY;
     let x = sx + 16; if (x + w > innerWidth - 8) x = sx - w - 16;
     tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, Math.min(cy - hg / 2, innerHeight - hg - 8)) + "px";
   };
-  const hide = () => { tip.style.display = "none"; svgs.forEach(sv => { sv.querySelector(".gx").style.display = "none"; sv.querySelector(".mkc").style.display = "none"; }); };
+  const hide = () => { tip.style.display = "none"; svgs.forEach(sv => { sv.querySelector(".gx").style.display = "none"; sv.querySelector(".mkc").style.display = "none";
+                                                                       sv.closest(".prow").classList.remove("hot", "cold"); }); };
   svgs.forEach(sv => { sv.addEventListener("mousemove", e => move(e, sv)); sv.addEventListener("mouseleave", hide);
     sv.addEventListener("click", e => { e.stopPropagation(); move(e, sv); }); sv.addEventListener("touchstart", e => move(e, sv), {passive: true}); });
   if (!window.__htipClose) { window.__htipClose = 1; document.addEventListener("click", () => { const t = $("htip"); if (t) t.style.display = "none"; });
